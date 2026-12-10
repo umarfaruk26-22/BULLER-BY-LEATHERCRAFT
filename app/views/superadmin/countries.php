@@ -229,7 +229,6 @@ require __DIR__ . '/../layouts/admin_header.php';
         <div class="modal-content border-0 shadow-lg">
             <div class="modal-header text-white" style="background: #0f382a !important;">
                 <div class="d-flex align-items-center gap-2">
-                    <span class="fs-5">🌍</span>
                     <h5 class="modal-title font-serif mb-0">Provision New International Market</h5>
                 </div>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
@@ -683,7 +682,7 @@ function applyCountrySpecs(countryName, syncNameInput = true) {
     if (isAlreadyPresent) {
         if (noticeBox && noticeText) {
             noticeBox.className = 'alert alert-warning py-2 px-3 small d-flex align-items-center gap-2 mb-3 shadow-xs';
-            noticeText.innerHTML = `<strong>⚠️ Already in Catalog:</strong> ${data.flag} ${data.name} (Code: <code>${data.code}</code>) is already added in your store! You can edit its address and phone details via the <strong>Edit Details</strong> button.`;
+            noticeText.innerHTML = `<strong>Already in Catalog:</strong> ${data.flag} ${data.name} (Code: <code>${data.code}</code>) is already added in your store! You can edit its address and phone details via the <strong>Edit Details</strong> button.`;
             noticeBox.classList.remove('d-none');
         }
         if (submitBtn) {

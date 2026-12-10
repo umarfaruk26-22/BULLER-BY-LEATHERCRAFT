@@ -223,7 +223,7 @@ require __DIR__ . '/../layouts/admin_header.php';
                         <label class="form-label small fw-bold text-muted">Applicable Market / Country</label>
                         <select name="country_id" class="form-select">
                             <?php if ($isSuper): ?>
-                                <option value="">🌐 Global (Applicable across all countries)</option>
+                                <option value="">Global (Applicable across all countries)</option>
                             <?php endif; ?>
                             <?php foreach ($permittedCountries as $c): ?>
                                 <option value="<?= $c['id'] ?>" <?= (isset($selectedCountryId) && $selectedCountryId == $c['id']) ? 'selected' : '' ?>>

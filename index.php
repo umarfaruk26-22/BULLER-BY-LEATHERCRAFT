@@ -815,7 +815,7 @@ switch ($route) {
 
             $name = trim($_POST['name'] ?? '');
             $code = strtoupper(trim($_POST['code'] ?? ''));
-            $flag = trim($_POST['flag_icon'] ?? '🌐');
+            $flag = trim($_POST['flag_icon'] ?? '');
             $currCode = strtoupper(trim($_POST['currency_code'] ?? 'USD'));
             $currSym = trim($_POST['currency_symbol'] ?? '$');
             $currName = trim($_POST['currency_name'] ?? 'US Dollar');
@@ -901,7 +901,7 @@ switch ($route) {
             if (!Auth::verifyCsrfToken($_POST['csrf_token'] ?? '')) die("CSRF error");
 
             $name = trim($_POST['name'] ?? $country['name']);
-            $flag = trim($_POST['flag_icon'] ?? ($country['flag_icon'] ?: '🌐'));
+            $flag = trim($_POST['flag_icon'] ?? ($country['flag_icon'] ?? ''));
             $currCode = strtoupper(trim($_POST['currency_code'] ?? $country['currency_code']));
             $currSym = trim($_POST['currency_symbol'] ?? $country['currency_symbol']);
             $currName = trim($_POST['currency_name'] ?? $country['currency_name']);

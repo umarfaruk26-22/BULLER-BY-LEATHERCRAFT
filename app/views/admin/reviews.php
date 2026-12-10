@@ -77,7 +77,7 @@ require __DIR__ . '/../layouts/admin_header.php';
             <div class="kpi-card p-3 bg-white border">
                 <div class="kpi-label">Total Testimonials</div>
                 <div class="kpi-value" style="color: var(--color-espresso-deep);"><?= (int)($statusCounts['total'] ?? 0) ?></div>
-                <small class="text-muted">Average: ★ <?= number_format($statusCounts['avg_rating'] ?? 5.0, 1) ?></small>
+                <small class="text-muted">Average: <?= number_format($statusCounts['avg_rating'] ?? 5.0, 1) ?> / 5</small>
             </div>
         </div>
     </div>

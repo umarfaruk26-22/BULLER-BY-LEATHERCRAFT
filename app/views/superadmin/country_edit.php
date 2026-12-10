@@ -186,9 +186,9 @@ require __DIR__ . '/../layouts/admin_header.php';
                         <div class="col-md-6">
                             <label class="form-label small fw-bold text-dark mb-1">Email Delivery Engine</label>
                             <select name="email_service_type" id="emailServiceTypeSelect" class="form-select fw-semibold" onchange="toggleApiDispatchFields(this.value)">
-                                <option value="global_default" <?= ($country['email_service_type'] ?? '') === 'global_default' ? 'selected' : '' ?>>🌐 Standard Server Mail (Buller Default)</option>
-                                <option value="fastapi" <?= ($country['email_service_type'] ?? '') === 'fastapi' ? 'selected' : '' ?>>⚡ High-Speed API Dispatcher (Custom Microservice)</option>
-                                <option value="smtp" <?= ($country['email_service_type'] ?? '') === 'smtp' ? 'selected' : '' ?>>📧 Regional Direct SMTP Dispatch</option>
+                                <option value="global_default" <?= ($country['email_service_type'] ?? '') === 'global_default' ? 'selected' : '' ?>>Standard Server Mail (Buller Default)</option>
+                                <option value="fastapi" <?= ($country['email_service_type'] ?? '') === 'fastapi' ? 'selected' : '' ?>>High-Speed API Dispatcher (Custom Microservice)</option>
+                                <option value="smtp" <?= ($country['email_service_type'] ?? '') === 'smtp' ? 'selected' : '' ?>>Regional Direct SMTP Dispatch</option>
                             </select>
                             <small class="text-muted" style="font-size: 0.72rem;">Choose whether order emails route via standard server mail or custom API microservice.</small>
                         </div>
@@ -285,8 +285,8 @@ require __DIR__ . '/../layouts/admin_header.php';
                     <div class="mb-3">
                         <label class="form-label small fw-bold text-dark mb-1">Status:</label>
                         <select name="is_active" class="form-select fw-semibold">
-                            <option value="1" <?= $country['is_active'] ? 'selected' : '' ?>>🟢 Active Storefront Market</option>
-                            <option value="0" <?= !$country['is_active'] ? 'selected' : '' ?>>⚪ Deactivated (Hidden from Public)</option>
+                            <option value="1" <?= $country['is_active'] ? 'selected' : '' ?>>Active Storefront Market</option>
+                            <option value="0" <?= !$country['is_active'] ? 'selected' : '' ?>>Deactivated (Hidden from Public)</option>
                         </select>
                     </div>
                 </div>
@@ -311,7 +311,7 @@ require __DIR__ . '/../layouts/admin_header.php';
                         </div>
                         <div class="col-6">
                             <label class="form-label small fw-bold text-dark mb-1">Flag Emoji / Icon</label>
-                            <input type="text" name="flag_icon" class="form-control text-center fs-5" value="<?= e($country['flag_icon'] ?: '🌐') ?>">
+                            <input type="text" name="flag_icon" class="form-control text-center fs-5" value="<?= e($country['flag_icon'] ?? '') ?>">
                         </div>
                     </div>
 

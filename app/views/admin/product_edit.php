@@ -155,7 +155,7 @@ $pPrice = $pConfig['price'] ?? '0.00';
                 <div class="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between pb-3 mb-3 border-bottom gap-2">
                     <div>
                         <h6 class="fw-bold mb-1 text-dark d-flex align-items-center gap-2" style="font-size: 1rem;">
-                            <span>🎨</span> Product Colors & Dedicated Photos
+                            Product Colors &amp; Dedicated Photos
                         </h6>
                         <p class="text-muted small mb-0" style="font-size: 0.82rem;">
                             Add each garment color with its matching photo. Customers will see this exact photo when selecting that color!
@@ -264,7 +264,7 @@ $pPrice = $pConfig['price'] ?? '0.00';
                 <div class="d-flex align-items-center justify-content-between pb-3 mb-3 border-bottom">
                     <div>
                         <h6 class="fw-bold mb-1 text-dark d-flex align-items-center gap-2" style="font-size: 1rem;">
-                            <span>✨</span> Personalization & Add-On Customization
+                            Personalization &amp; Add-On Customization
                         </h6>
                         <p class="text-muted small mb-0" style="font-size: 0.82rem;">
                             Enable custom monogramming, bespoke initials, or add-ons specifically for this garment.
@@ -305,7 +305,7 @@ $pPrice = $pConfig['price'] ?? '0.00';
                 <div class="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between pb-3 mb-3 border-bottom gap-2">
                     <div>
                         <h6 class="fw-bold mb-1 text-dark d-flex align-items-center gap-2" style="font-size: 1rem;">
-                            <span>📸</span> Upload Additional Multi-Angle Photographs
+                            Upload Additional Multi-Angle Photographs
                         </h6>
                         <p class="text-muted small mb-0" style="font-size: 0.82rem;">
                             Add new angle views (interior compartments, back view, zoom details, stitching). Ek-ek karke ya ek saath multiple photos jodein — purani selected photos replace nahi hongi.
@@ -335,7 +335,7 @@ $pPrice = $pConfig['price'] ?? '0.00';
                 <div class="d-flex align-items-center justify-content-between pb-3 mb-3 border-bottom">
                     <div class="me-3">
                         <h6 class="fw-bold mb-1 text-dark d-flex align-items-center gap-2" style="font-size: 1rem;">
-                            <span class="text-primary fs-5">✨</span> Add to "New Arrivals" Category in Shop?
+                            Add to "New Arrivals" Category in Shop?
                         </h6>
                         <p class="text-muted small mb-0" style="font-size: 0.82rem;">
                             Chuniye ki is product ko website ke <strong>Collections / Shop</strong> page par <strong>"New Arrivals"</strong> category ke andar show karna hai ya nahi.
@@ -349,7 +349,7 @@ $pPrice = $pConfig['price'] ?? '0.00';
                 <div class="d-flex align-items-center justify-content-between pb-3 mb-3 border-bottom">
                     <div class="me-3">
                         <h6 class="fw-bold mb-1 text-dark d-flex align-items-center gap-2" style="font-size: 1rem;">
-                            <span class="text-warning fs-5">★</span> Showcase in Homepage "Best Selling Pieces" Section?
+                            Showcase in Homepage "Best Selling Pieces" Section?
                         </h6>
                         <p class="text-muted small mb-0" style="font-size: 0.82rem;">
                             Chuniye ki is product ko website ke homepage par <strong>"Best Selling Pieces"</strong> section me show karna hai ya nahi.

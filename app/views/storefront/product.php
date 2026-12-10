@@ -1281,12 +1281,12 @@ function getBulkOrderWhatsAppUrl() {
 
 I want to inquire about a *Customize / Bulk Order* for this product:
 
-📦 *Product:* ${prodTitle}
-🏷 *SKU / Lot:* ${prodSku}
-📏 *Selected Size:* ${selectedSize}
-🎨 *Selected Leather:* ${selectedColor}
-💰 *Price:* ${prodPrice}
-🔗 *Link:* ${prodUrl}
+*Product:* ${prodTitle}
+*SKU / Lot:* ${prodSku}
+*Selected Size:* ${selectedSize}
+*Selected Leather:* ${selectedColor}
+*Price:* ${prodPrice}
+*Link:* ${prodUrl}
 
 I would like assistance with:
 - Bespoke custom sizing & fittings

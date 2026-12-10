@@ -131,7 +131,7 @@ $redirectRoute = $_GET['redirect_route'] ?? ($isSuper ? 'superadmin/products' : 
                 <div class="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between pb-3 mb-3 border-bottom gap-2">
                     <div>
                         <h6 class="fw-bold mb-1 text-dark d-flex align-items-center gap-2" style="font-size: 1rem;">
-                            <span>🎨</span> Product Colors & Multi-Angle Photos per Color
+                            Product Colors &amp; Multi-Angle Photos per Color
                         </h6>
                         <p class="text-muted small mb-0" style="font-size: 0.82rem;">
                             Har color add karein aur us color ke jitne chahein utne photos (ek saath ya ek-ek karke) add karein. Purane photos replace nahi honge!
@@ -172,7 +172,7 @@ $redirectRoute = $_GET['redirect_route'] ?? ($isSuper ? 'superadmin/products' : 
                 <div class="d-flex align-items-center justify-content-between pb-3 mb-3 border-bottom">
                     <div>
                         <h6 class="fw-bold mb-1 text-dark d-flex align-items-center gap-2" style="font-size: 1rem;">
-                            <span>✨</span> Personalization & Add-On Customization
+                            Personalization &amp; Add-On Customization
                         </h6>
                         <p class="text-muted small mb-0" style="font-size: 0.82rem;">
                             Enable custom monogramming, bespoke initials, or add-ons specifically for this garment.
@@ -213,7 +213,7 @@ $redirectRoute = $_GET['redirect_route'] ?? ($isSuper ? 'superadmin/products' : 
                 <div class="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between pb-3 mb-3 border-bottom gap-2">
                     <div>
                         <h6 class="fw-bold mb-1 text-dark d-flex align-items-center gap-2" style="font-size: 1rem;">
-                            <span>📸</span> Multi-Angle Gallery Photographs (Front, Back, Interior, Close-ups)
+                            Multi-Angle Gallery Photographs (Front, Back, Interior, Close-ups)
                         </h6>
                         <p class="text-muted small mb-0" style="font-size: 0.82rem;">
                             Aap ek saath multiple photos select kar sakte hain ya <strong>"+ Add Photos"</strong> par click karke ek-ek karke jitni chahein utni photos jodein. Sabhi photos gallery me dikhengi.
@@ -244,7 +244,7 @@ $redirectRoute = $_GET['redirect_route'] ?? ($isSuper ? 'superadmin/products' : 
                 <div class="d-flex align-items-center justify-content-between pb-3 mb-3 border-bottom">
                     <div class="me-3">
                         <h6 class="fw-bold mb-1 text-dark d-flex align-items-center gap-2" style="font-size: 1rem;">
-                            <span class="text-primary fs-5">✨</span> Add to "New Arrivals" Category in Shop?
+                            Add to "New Arrivals" Category in Shop?
                         </h6>
                         <p class="text-muted small mb-0" style="font-size: 0.82rem;">
                             Chuniye ki is product ko website ke <strong>Collections / Shop</strong> page par <strong>"New Arrivals"</strong> category ke andar show karna hai ya nahi.
@@ -258,7 +258,7 @@ $redirectRoute = $_GET['redirect_route'] ?? ($isSuper ? 'superadmin/products' : 
                 <div class="d-flex align-items-center justify-content-between pb-3 mb-3 border-bottom">
                     <div class="me-3">
                         <h6 class="fw-bold mb-1 text-dark d-flex align-items-center gap-2" style="font-size: 1rem;">
-                            <span class="text-warning fs-5">★</span> Showcase in Homepage "Best Selling Pieces" Section?
+                            Showcase in Homepage "Best Selling Pieces" Section?
                         </h6>
                         <p class="text-muted small mb-0" style="font-size: 0.82rem;">
                             Chuniye ki is product ko website ke homepage par <strong>"Best Selling Pieces"</strong> section me show karna hai ya nahi.
