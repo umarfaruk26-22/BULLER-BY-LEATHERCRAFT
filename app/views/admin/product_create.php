@@ -126,15 +126,15 @@ $redirectRoute = $_GET['redirect_route'] ?? ($isSuper ? 'superadmin/products' : 
                 </div>
             </div>
 
-            <!-- PRODUCT COLORS & DEDICATED PHOTOS CARD (Exact Match to Reference Image 2 & 4) -->
+            <!-- PRODUCT COLORS & DEDICATED PHOTOS CARD -->
             <div class="border rounded-3 p-3 p-md-4 mb-4" style="background: #ffffff; border-color: #e2e8f0;">
                 <div class="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between pb-3 mb-3 border-bottom gap-2">
                     <div>
                         <h6 class="fw-bold mb-1 text-dark d-flex align-items-center gap-2" style="font-size: 1rem;">
-                            <span>🎨</span> Product Colors & Dedicated Photos
+                            <span>🎨</span> Product Colors & Multi-Angle Photos per Color
                         </h6>
                         <p class="text-muted small mb-0" style="font-size: 0.82rem;">
-                            Add each garment color with its matching photo. Customers will see this exact photo when selecting that color!
+                            Har color add karein aur us color ke jitne chahein utne photos (ek saath ya ek-ek karke) add karein. Purane photos replace nahi honge!
                         </p>
                     </div>
                     <button type="button" class="btn btn-outline-dark btn-sm fw-semibold d-flex align-items-center gap-1.5 px-3 shadow-xs text-nowrap align-self-start align-self-sm-center" onclick="addColorRow()" style="border-radius: 6px;">
@@ -208,26 +208,53 @@ $redirectRoute = $_GET['redirect_route'] ?? ($isSuper ? 'superadmin/products' : 
                 </div>
             </div>
 
-            <!-- MULTI-ANGLE & GALLERY PRODUCT IMAGES (Different Angles: Front, Back, Interior, Details) -->
+            <!-- MULTI-ANGLE & GALLERY PRODUCT IMAGES (Cumulative Multi-Photo Queue) -->
             <div class="border rounded-3 p-3 p-md-4 mb-4" style="background: #ffffff; border-color: #e2e8f0;">
-                <div class="pb-3 mb-3 border-bottom">
-                    <h6 class="fw-bold mb-1 text-dark d-flex align-items-center gap-2" style="font-size: 1rem;">
-                        <span>📸</span> Multi-Angle Gallery Photographs (Angles, Interiors, Close-ups)
-                    </h6>
-                    <p class="text-muted small mb-0" style="font-size: 0.82rem;">
-                        Upload multiple photographs showing different perspectives (Front angle, Back angle, Interior compartments, Close-up leather grain, Hardware). All photos will appear in the customer zoomable gallery!
-                    </p>
+                <div class="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between pb-3 mb-3 border-bottom gap-2">
+                    <div>
+                        <h6 class="fw-bold mb-1 text-dark d-flex align-items-center gap-2" style="font-size: 1rem;">
+                            <span>📸</span> Multi-Angle Gallery Photographs (Front, Back, Interior, Close-ups)
+                        </h6>
+                        <p class="text-muted small mb-0" style="font-size: 0.82rem;">
+                            Aap ek saath multiple photos select kar sakte hain ya <strong>"+ Add Photos"</strong> par click karke ek-ek karke jitni chahein utni photos jodein. Sabhi photos gallery me dikhengi.
+                        </p>
+                    </div>
+                    <button type="button" class="btn btn-dark btn-sm fw-semibold d-flex align-items-center gap-1.5 px-3 shadow-xs text-nowrap" onclick="document.getElementById('galleryTempPicker').click()" style="border-radius: 6px;">
+                        <i class="bi bi-images"></i> + Add Gallery Photos
+                    </button>
                 </div>
 
-                <div class="mb-3">
-                    <label class="form-label small fw-bold text-dark mb-1">Select Multiple Photographs (Angles & Close-ups)</label>
-                    <input type="file" name="gallery_images[]" class="form-control" multiple accept="image/jpeg,image/png,image/webp,image/gif">
-                    <small class="text-muted d-block mt-1">You can select multiple photos at once. The first photo will serve as primary showcase image.</small>
+                <!-- Real submitted file input (synced via DataTransfer) & cumulative temp picker -->
+                <input type="file" id="galleryMasterInput" name="gallery_images[]" class="d-none" multiple accept="image/jpeg,image/png,image/webp,image/gif,image/avif">
+                <input type="file" id="galleryTempPicker" class="d-none" multiple accept="image/jpeg,image/png,image/webp,image/gif,image/avif" onchange="appendGalleryFiles(this)">
+
+                <div id="galleryDropZone" class="p-4 text-center rounded-3 border bg-light cursor-pointer mb-3" style="border-style: dashed !important; border-color: #cbd5e1 !important;" onclick="document.getElementById('galleryTempPicker').click()">
+                    <i class="bi bi-cloud-arrow-up fs-2 text-warning d-block mb-1"></i>
+                    <div class="fw-semibold text-dark small">Click here or drag &amp; drop multiple product photos</div>
+                    <div class="text-muted" style="font-size: 0.75rem;">JPG, PNG, WEBP, GIF, AVIF supported &bull; Har baar nayi photos list me judengi (purani nahi hatengi)</div>
                 </div>
+
+                <div id="galleryPreviewCount" class="small fw-bold text-success mb-2 d-none"></div>
+                <div id="galleryPreviewGrid" class="row g-3"></div>
+                <datalist id="createColorDatalist"></datalist>
             </div>
 
-            <!-- HOMEPAGE BESTSELLER & DISPLAY CONFIGURATION -->
+            <!-- HOMEPAGE BESTSELLER, NEW ARRIVALS & DISPLAY CONFIGURATION -->
             <div class="border rounded-3 p-3 p-md-4 mb-4" style="background: #ffffff; border-color: #e2e8f0;">
+                <div class="d-flex align-items-center justify-content-between pb-3 mb-3 border-bottom">
+                    <div class="me-3">
+                        <h6 class="fw-bold mb-1 text-dark d-flex align-items-center gap-2" style="font-size: 1rem;">
+                            <span class="text-primary fs-5">✨</span> Add to "New Arrivals" Category in Shop?
+                        </h6>
+                        <p class="text-muted small mb-0" style="font-size: 0.82rem;">
+                            Chuniye ki is product ko website ke <strong>Collections / Shop</strong> page par <strong>"New Arrivals"</strong> category ke andar show karna hai ya nahi.
+                        </p>
+                    </div>
+                    <div class="form-check form-switch fs-4">
+                        <input class="form-check-input cursor-pointer" type="checkbox" name="is_new_arrival" value="1" id="newArrivalSwitch" checked>
+                    </div>
+                </div>
+
                 <div class="d-flex align-items-center justify-content-between pb-3 mb-3 border-bottom">
                     <div class="me-3">
                         <h6 class="fw-bold mb-1 text-dark d-flex align-items-center gap-2" style="font-size: 1rem;">
@@ -247,12 +274,6 @@ $redirectRoute = $_GET['redirect_route'] ?? ($isSuper ? 'superadmin/products' : 
                         <input class="form-check-input cursor-pointer" type="checkbox" name="is_featured" value="1" id="featCheck">
                         <label class="form-check-label small fw-semibold text-dark cursor-pointer" for="featCheck">
                             Featured in Spotlight
-                        </label>
-                    </div>
-                    <div class="form-check">
-                        <input class="form-check-input cursor-pointer" type="checkbox" name="is_new_arrival" value="1" id="newCheck" checked>
-                        <label class="form-check-label small fw-semibold text-dark cursor-pointer" for="newCheck">
-                            Mark as New Arrival
                         </label>
                     </div>
                 </div>
@@ -312,29 +333,42 @@ function calculateLiveDiscount() {
     }
 }
 
-// Add another color row (Image 2 & 4)
+let colorRowCounter = 0;
+const colorRowFiles = {};
+let galleryItems = [];
+let selectedPrimaryGalleryIdx = 0;
+
+// Add another color row with multi-photo support
 function addColorRow(colorName = '') {
     const container = document.getElementById('colorPhotosContainer');
+    const rowIdx = colorRowCounter++;
+    colorRowFiles[rowIdx] = [];
+
     const row = document.createElement('div');
     row.className = 'color-photo-row p-3 border rounded-3 bg-white shadow-xs';
     row.style.borderColor = '#e2e8f0';
+    row.dataset.rowIdx = rowIdx;
 
     row.innerHTML = `
-        <div class="row g-3 align-items-end">
-            <div class="col-md-5">
+        <div class="row g-3 align-items-start">
+            <div class="col-md-4">
                 <label class="form-label small fw-bold text-dark mb-1">Color Name</label>
-                <input type="text" name="color_names[]" class="form-control color-name-input" placeholder="e.g. Emerald Green" value="${escapeHtml(colorName)}" required oninput="syncFinalColors()">
+                <input type="text" name="color_names[${rowIdx}]" class="form-control color-name-input" placeholder="e.g. Emerald Green" value="${escapeHtml(colorName)}" required oninput="syncFinalColors()">
             </div>
-            <div class="col-md-6">
-                <label class="form-label small fw-bold text-dark mb-1">Color Photo (Displays when user clicks this color)</label>
-                <div class="d-flex align-items-center gap-2">
-                    <input type="file" name="color_photos[]" class="form-control" accept="image/jpeg,image/png,image/webp,image/gif" onchange="previewColorRow(this)">
-                    <div class="color-row-thumb border rounded bg-light d-none align-items-center justify-content-center flex-shrink-0 shadow-xs" style="width: 38px; height: 38px; overflow: hidden;">
-                        <img src="" style="width: 100%; height: 100%; object-fit: cover;">
-                    </div>
+            <div class="col-md-7">
+                <div class="d-flex align-items-center justify-content-between mb-1">
+                    <label class="form-label small fw-bold text-dark mb-0">Color Photos (Multiple Angles Allowed)</label>
+                    <button type="button" class="btn btn-outline-dark btn-sm py-0 px-2" style="font-size: 0.75rem;" onclick="triggerColorPicker(${rowIdx})">
+                        <i class="bi bi-plus-circle me-1"></i> Add Photos
+                    </button>
+                </div>
+                <input type="file" name="color_photos[${rowIdx}][]" id="colorMasterInput_${rowIdx}" class="d-none" multiple accept="image/jpeg,image/png,image/webp,image/gif,image/avif">
+                <input type="file" id="colorTempPicker_${rowIdx}" class="d-none" multiple accept="image/jpeg,image/png,image/webp,image/gif,image/avif" onchange="appendColorFiles(${rowIdx}, this)">
+                <div id="colorThumbs_${rowIdx}" class="d-flex flex-wrap gap-2 p-2 border rounded bg-light min-h-40 align-items-center" style="min-height: 44px; cursor: pointer;" onclick="triggerColorPicker(${rowIdx})">
+                    <span class="text-muted small"><i class="bi bi-camera me-1"></i> Click "+ Add Photos" to attach 1 or multiple images for this color</span>
                 </div>
             </div>
-            <div class="col-md-1 col-auto text-end">
+            <div class="col-md-1 col-auto text-end pt-md-4">
                 <button type="button" class="btn btn-outline-danger d-inline-flex align-items-center justify-content-center" style="width: 38px; height: 38px; border-radius: 6px;" onclick="removeColorRow(this)" title="Remove this color">
                     <i class="bi bi-trash fs-6"></i>
                 </button>
@@ -346,10 +380,79 @@ function addColorRow(colorName = '') {
     syncFinalColors();
 }
 
+function triggerColorPicker(rowIdx) {
+    const picker = document.getElementById(`colorTempPicker_${rowIdx}`);
+    if (picker) picker.click();
+}
+
+function appendColorFiles(rowIdx, pickerInput) {
+    if (!pickerInput.files || pickerInput.files.length === 0) return;
+    if (!colorRowFiles[rowIdx]) colorRowFiles[rowIdx] = [];
+    Array.from(pickerInput.files).forEach(file => {
+        colorRowFiles[rowIdx].push(file);
+    });
+    pickerInput.value = '';
+    syncColorRowInput(rowIdx);
+    renderColorThumbs(rowIdx);
+}
+
+function removeColorFile(rowIdx, fileIdx, evt) {
+    if (evt) evt.stopPropagation();
+    if (!colorRowFiles[rowIdx]) return;
+    colorRowFiles[rowIdx].splice(fileIdx, 1);
+    syncColorRowInput(rowIdx);
+    renderColorThumbs(rowIdx);
+}
+
+function syncColorRowInput(rowIdx) {
+    const master = document.getElementById(`colorMasterInput_${rowIdx}`);
+    if (!master) return;
+    const dt = new DataTransfer();
+    (colorRowFiles[rowIdx] || []).forEach(f => dt.items.add(f));
+    master.files = dt.files;
+}
+
+function renderColorThumbs(rowIdx) {
+    const box = document.getElementById(`colorThumbs_${rowIdx}`);
+    if (!box) return;
+    const files = colorRowFiles[rowIdx] || [];
+    if (files.length === 0) {
+        box.innerHTML = '<span class="text-muted small"><i class="bi bi-camera me-1"></i> Click "+ Add Photos" to attach 1 or multiple images for this color</span>';
+        return;
+    }
+    box.innerHTML = '';
+    files.forEach((file, idx) => {
+        const wrap = document.createElement('div');
+        wrap.className = 'position-relative border rounded bg-white shadow-xs';
+        wrap.style.cssText = 'width: 62px; height: 62px; overflow: hidden;';
+        wrap.onclick = e => e.stopPropagation();
+
+        const img = document.createElement('img');
+        img.style.cssText = 'width: 100%; height: 100%; object-fit: cover;';
+        const reader = new FileReader();
+        reader.onload = e => { img.src = e.target.result; };
+        reader.readAsDataURL(file);
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn btn-danger btn-sm p-0 position-absolute top-0 end-0 d-flex align-items-center justify-content-center';
+        delBtn.style.cssText = 'width: 18px; height: 18px; font-size: 11px; border-radius: 0 0 0 4px;';
+        delBtn.innerHTML = '&times;';
+        delBtn.title = 'Remove photo';
+        delBtn.onclick = e => removeColorFile(rowIdx, idx, e);
+
+        wrap.appendChild(img);
+        wrap.appendChild(delBtn);
+        box.appendChild(wrap);
+    });
+}
+
 // Remove color row
 function removeColorRow(btn) {
     const row = btn.closest('.color-photo-row');
     if (row) {
+        const idx = row.dataset.rowIdx;
+        delete colorRowFiles[idx];
         row.remove();
         syncFinalColors();
         const container = document.getElementById('colorPhotosContainer');
@@ -359,23 +462,116 @@ function removeColorRow(btn) {
     }
 }
 
-// Live preview photo for chosen file
-function previewColorRow(input) {
-    const row = input.closest('.color-photo-row');
-    const thumbBox = row.querySelector('.color-row-thumb');
-    if (thumbBox && input.files && input.files[0]) {
-        const thumbImg = thumbBox.querySelector('img');
-        const reader = new FileReader();
-        reader.onload = function(e) {
-            thumbImg.src = e.target.result;
-            thumbBox.classList.remove('d-none');
-            thumbBox.classList.add('d-flex');
-        };
-        reader.readAsDataURL(input.files[0]);
+// Cumulative Gallery Uploader
+function appendGalleryFiles(pickerInput) {
+    if (!pickerInput.files || pickerInput.files.length === 0) return;
+    Array.from(pickerInput.files).forEach(file => {
+        galleryItems.push({ file: file, color: '', angle: '' });
+    });
+    pickerInput.value = '';
+    if (selectedPrimaryGalleryIdx >= galleryItems.length) {
+        selectedPrimaryGalleryIdx = 0;
     }
+    syncGalleryMasterInput();
+    renderGalleryPreviewGrid();
 }
 
-// Sync comma-separated colors list into hidden input for DB
+function removeGalleryItem(idx) {
+    galleryItems.splice(idx, 1);
+    if (selectedPrimaryGalleryIdx === idx) {
+        selectedPrimaryGalleryIdx = 0;
+    } else if (selectedPrimaryGalleryIdx > idx) {
+        selectedPrimaryGalleryIdx--;
+    }
+    syncGalleryMasterInput();
+    renderGalleryPreviewGrid();
+}
+
+function syncGalleryMasterInput() {
+    const master = document.getElementById('galleryMasterInput');
+    if (!master) return;
+    const dt = new DataTransfer();
+    galleryItems.forEach(item => dt.items.add(item.file));
+    master.files = dt.files;
+}
+
+function renderGalleryPreviewGrid() {
+    const grid = document.getElementById('galleryPreviewGrid');
+    const countBanner = document.getElementById('galleryPreviewCount');
+    if (!grid) return;
+
+    grid.innerHTML = '';
+    if (galleryItems.length === 0) {
+        if (countBanner) countBanner.classList.add('d-none');
+        return;
+    }
+
+    if (countBanner) {
+        countBanner.textContent = `${galleryItems.length} gallery photo(s) ready to upload`;
+        countBanner.classList.remove('d-none');
+    }
+
+    galleryItems.forEach((item, idx) => {
+        const col = document.createElement('div');
+        col.className = 'col-md-4 col-sm-6';
+
+        const card = document.createElement('div');
+        card.className = 'p-2.5 border rounded-3 bg-white shadow-xs h-100 d-flex flex-column gap-2 position-relative';
+        card.style.borderColor = (idx === selectedPrimaryGalleryIdx) ? '#c5a059' : '#e2e8f0';
+
+        const topRow = document.createElement('div');
+        topRow.className = 'd-flex align-items-center gap-2';
+
+        const imgBox = document.createElement('div');
+        imgBox.className = 'border rounded bg-light flex-shrink-0';
+        imgBox.style.cssText = 'width: 64px; height: 64px; overflow: hidden;';
+        const img = document.createElement('img');
+        img.style.cssText = 'width: 100%; height: 100%; object-fit: cover;';
+        const reader = new FileReader();
+        reader.onload = e => { img.src = e.target.result; };
+        reader.readAsDataURL(item.file);
+        imgBox.appendChild(img);
+
+        const info = document.createElement('div');
+        info.className = 'flex-grow-1 min-w-0';
+        info.innerHTML = `
+            <div class="small fw-bold text-dark text-truncate" title="${escapeHtml(item.file.name)}">${escapeHtml(item.file.name)}</div>
+            <div class="form-check mt-1">
+                <input class="form-check-input cursor-pointer" type="radio" name="primary_gallery_index" value="${idx}" id="primaryGal_${idx}" ${idx === selectedPrimaryGalleryIdx ? 'checked' : ''} onchange="selectedPrimaryGalleryIdx=${idx}; renderGalleryPreviewGrid();">
+                <label class="form-check-label small fw-semibold text-dark cursor-pointer" for="primaryGal_${idx}" style="font-size: 0.74rem;">Primary Cover</label>
+            </div>
+        `;
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn btn-outline-danger btn-sm px-1.5 py-0.5 align-self-start';
+        delBtn.innerHTML = '<i class="bi bi-x-lg"></i>';
+        delBtn.title = 'Remove photo';
+        delBtn.onclick = () => removeGalleryItem(idx);
+
+        topRow.appendChild(imgBox);
+        topRow.appendChild(info);
+        topRow.appendChild(delBtn);
+
+        const metaRow = document.createElement('div');
+        metaRow.className = 'row g-2';
+        metaRow.innerHTML = `
+            <div class="col-6">
+                <input type="text" name="gallery_colors[${idx}]" list="createColorDatalist" class="form-control form-control-sm" placeholder="Color (Optional)" value="${escapeHtml(item.color)}" oninput="galleryItems[${idx}].color = this.value">
+            </div>
+            <div class="col-6">
+                <input type="text" name="gallery_angles[${idx}]" class="form-control form-control-sm" placeholder="Angle (e.g. Back)" value="${escapeHtml(item.angle)}" oninput="galleryItems[${idx}].angle = this.value">
+            </div>
+        `;
+
+        card.appendChild(topRow);
+        card.appendChild(metaRow);
+        col.appendChild(card);
+        grid.appendChild(col);
+    });
+}
+
+// Sync comma-separated colors list into hidden input and datalist
 function syncFinalColors() {
     const inputs = document.querySelectorAll('.color-name-input');
     const names = [];
@@ -388,6 +584,10 @@ function syncFinalColors() {
     const finalInput = document.getElementById('finalColorInput');
     if (finalInput) {
         finalInput.value = names.join(', ');
+    }
+    const datalist = document.getElementById('createColorDatalist');
+    if (datalist) {
+        datalist.innerHTML = names.map(n => `<option value="${escapeHtml(n)}"></option>`).join('');
     }
 }
 
@@ -410,11 +610,38 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // 2. Initialize default rows matching reference spec
+    // 2. Drag and drop on galleryDropZone
+    const dropZone = document.getElementById('galleryDropZone');
+    if (dropZone) {
+        ['dragenter', 'dragover'].forEach(evt => {
+            dropZone.addEventListener(evt, e => {
+                e.preventDefault();
+                e.stopPropagation();
+                dropZone.classList.add('border-warning', 'bg-white');
+            });
+        });
+        ['dragleave', 'drop'].forEach(evt => {
+            dropZone.addEventListener(evt, e => {
+                e.preventDefault();
+                e.stopPropagation();
+                dropZone.classList.remove('border-warning', 'bg-white');
+            });
+        });
+        dropZone.addEventListener('drop', e => {
+            const files = e.dataTransfer ? e.dataTransfer.files : null;
+            if (files && files.length > 0) {
+                Array.from(files).forEach(f => galleryItems.push({ file: f, color: '', angle: '' }));
+                syncGalleryMasterInput();
+                renderGalleryPreviewGrid();
+            }
+        });
+    }
+
+    // 3. Initialize default rows matching reference spec
     addColorRow('Emerald Green');
     addColorRow('Midnight Black');
 
-    // 3. Initial discount calculation
+    // 4. Initial discount calculation
     calculateLiveDiscount();
 });
 </script>

@@ -21,8 +21,28 @@ require __DIR__ . '/../layouts/admin_header.php';
 
     <!-- Master Catalog Matrix Card -->
     <div class="bg-white border p-4 shadow-soft" style="border-color: var(--admin-card-border); border-radius: 4px;">
+        <div class="row g-2 align-items-center justify-content-between mb-3 pb-3 border-bottom">
+            <div class="col-md-5">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-light"><i class="bi bi-search text-muted"></i></span>
+                    <input type="text" id="superCatalogSearch" class="form-control" placeholder="Search by product name, SKU, or category..." oninput="filterSuperCatalog()">
+                </div>
+            </div>
+            <div class="col-md-3">
+                <select id="superCatalogStatusFilter" class="form-select form-select-sm" onchange="filterSuperCatalog()">
+                    <option value="">All Statuses</option>
+                    <option value="published">Published Only</option>
+                    <option value="draft">Draft Only</option>
+                    <option value="archived">Archived Only</option>
+                </select>
+            </div>
+            <div class="col-md-4 text-md-end small text-muted">
+                Showing <strong id="superCatalogCount"><?= count($catalog ?? []) ?></strong> master products
+            </div>
+        </div>
+
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
+            <table class="table table-hover align-middle mb-0" id="superCatalogTable">
                 <thead class="table-light small text-uppercase">
                     <tr>
                         <th style="width: 28%;">Master Artisan Piece</th>
@@ -44,7 +64,7 @@ require __DIR__ . '/../layouts/admin_header.php';
                             $galleryCount = !empty($prod['gallery_images']) ? count($prod['gallery_images']) : 0;
                             $colorList = !empty($prod['color']) ? array_map('trim', explode(',', $prod['color'])) : [];
                             ?>
-                            <tr>
+                            <tr class="super-catalog-row" data-search="<?= e(strtolower($prod['title'] . ' ' . $prod['sku'] . ' ' . $prod['category_name'])) ?>" data-status="<?= e($prod['status']) ?>">
                                 <td>
                                     <div class="d-flex align-items-center gap-3">
                                         <div class="position-relative">
@@ -64,6 +84,9 @@ require __DIR__ . '/../layouts/admin_header.php';
                                                 <?php endif; ?>
                                                 <?php if ($prod['is_bestseller']): ?>
                                                     <span class="badge bg-dark text-warning me-1" style="font-size: 0.62rem;">Bestseller</span>
+                                                <?php endif; ?>
+                                                <?php if (!empty($prod['is_new_arrival'])): ?>
+                                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle me-1" style="font-size: 0.62rem;">New Arrival</span>
                                                 <?php endif; ?>
                                             </div>
                                         </div>
@@ -110,200 +133,6 @@ require __DIR__ . '/../layouts/admin_header.php';
                                     </button>
                                 </td>
                             </tr>
-
-                            
-                            <!-- Modal: Delete Confirmation for Product -->
-                            <div class="modal fade" id="deleteProdModal_<?= $prod['id'] ?>" tabindex="-1" aria-hidden="true">
-                                <div class="modal-dialog modal-dialog-centered">
-                                    <div class="modal-content border-0 shadow-lg">
-                                        <div class="modal-header bg-danger text-white">
-                                            <h5 class="modal-title font-serif"><i class="bi bi-exclamation-triangle-fill me-2"></i> Confirm Product Deletion</h5>
-                                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                                        </div>
-                                        <div class="modal-body p-4 text-start">
-                                            <p class="mb-2">Are you sure you want to permanently delete this master garment from the catalog?</p>
-                                            <div class="p-3 border rounded bg-light mb-3">
-                                                <strong class="d-block text-dark"><?= e($prod['title']) ?></strong>
-                                                <small class="text-muted font-monospace">SKU: <?= e($prod['sku']) ?></small>
-                                            </div>
-                                            <div class="alert alert-warning small mb-0">
-                                                <i class="bi bi-info-circle me-1"></i> This will safely and permanently purge this item, its multi-market pricing matrix, associated gallery photos, and customer wishlist entries.
-                                            </div>
-                                        </div>
-                                        <div class="modal-footer bg-light">
-                                            <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-                                            <form action="<?= url('admin/products/delete') ?>" method="POST" class="d-inline">
-                                                <input type="hidden" name="csrf_token" value="<?= Auth::csrfToken() ?>">
-                                                <input type="hidden" name="product_id" value="<?= $prod['id'] ?>">
-                                                <input type="hidden" name="redirect_route" value="superadmin/products">
-                                                <button type="submit" class="btn btn-danger btn-sm">
-                                                    <i class="bi bi-trash me-1"></i> Permanently Delete Product
-                                                </button>
-                                            </form>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Edit Master Product Modal -->
-                            <div class="modal fade" id="editSuperProductModal_<?= $prod['id'] ?>" tabindex="-1" aria-hidden="true">
-                                <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-                                    <div class="modal-content border-0 shadow-lg">
-                                        <div class="modal-header bg-dark text-white">
-                                            <h5 class="modal-title font-serif">Edit Master Product: <?= e($prod['title']) ?></h5>
-                                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                                        </div>
-                                        <form action="<?= url('admin/products/edit') ?>" method="POST" enctype="multipart/form-data">
-                                            <input type="hidden" name="csrf_token" value="<?= Auth::csrfToken() ?>">
-                                            <input type="hidden" name="product_id" value="<?= $prod['id'] ?>">
-                                            <input type="hidden" name="redirect_route" value="superadmin/products">
-
-                                            <div class="modal-body p-4 text-start">
-                                                <div class="row g-3 mb-3">
-                                                    <div class="col-md-8">
-                                                        <label class="form-label small fw-bold">Title *</label>
-                                                        <input type="text" name="title" class="form-control" value="<?= e($prod['title']) ?>" required>
-                                                    </div>
-                                                    <div class="col-md-4">
-                                                        <label class="form-label small fw-bold">SKU</label>
-                                                        <input type="text" name="sku" class="form-control font-monospace" value="<?= e($prod['sku']) ?>" required>
-                                                    </div>
-                                                </div>
-
-                                                <div class="row g-3 mb-3">
-                                                    <div class="col-md-6">
-                                                        <label class="form-label small fw-bold">Category *</label>
-                                                        <select name="category_id" class="form-select" required>
-                                                            <?php foreach ($allCategories as $cat): ?>
-                                                                <option value="<?= $cat['id'] ?>" <?= ($prod['category_id'] == $cat['id']) ? 'selected' : '' ?>><?= e($cat['name']) ?></option>
-                                                            <?php endforeach; ?>
-                                                        </select>
-                                                    </div>
-                                                    <div class="col-md-6">
-                                                        <label class="form-label small fw-bold">URL Slug</label>
-                                                        <input type="text" name="slug" class="form-control font-monospace" value="<?= e($prod['slug']) ?>" required>
-                                                    </div>
-                                                </div>
-
-                                                <div class="row g-3 mb-3">
-                                                    <div class="col-md-4">
-                                                        <label class="form-label small fw-bold">Leather Grade</label>
-                                                        <input type="text" name="leather_type" class="form-control" value="<?= e($prod['leather_type'] ?? '') ?>">
-                                                    </div>
-                                                    <div class="col-md-4">
-                                                        <label class="form-label small fw-bold">Hardware Finish</label>
-                                                        <input type="text" name="hardware_finish" class="form-control" value="<?= e($prod['hardware_finish'] ?? '') ?>">
-                                                    </div>
-                                                    <div class="col-md-4">
-                                                        <label class="form-label small fw-bold">Dimensions</label>
-                                                        <input type="text" name="dimensions" class="form-control" value="<?= e($prod['dimensions'] ?? '') ?>">
-                                                    </div>
-                                                </div>
-
-                                                <div class="mb-3">
-                                                    <label class="form-label small fw-bold">Available Colors (Comma-Separated) *</label>
-                                                    <input type="text" name="color" id="super_color_input_<?= $prod['id'] ?>" class="form-control" value="<?= e($prod['color'] ?? '') ?>">
-                                                </div>
-
-                                                <div class="mb-3">
-                                                    <label class="form-label small fw-bold">Short Description</label>
-                                                    <textarea name="short_description" class="form-control" rows="2"><?= e($prod['short_description'] ?? '') ?></textarea>
-                                                </div>
-
-                                                <div class="mb-3">
-                                                    <label class="form-label small fw-bold">Detailed Craftsmanship</label>
-                                                    <textarea name="detailed_description" class="form-control" rows="3"><?= e($prod['detailed_description'] ?? '') ?></textarea>
-                                                </div>
-
-                                                <!-- Photos & Colors -->
-                                                <h6 class="text-uppercase fw-bold text-muted small border-bottom pb-2 mb-3 mt-4">Product Photos & Color Assignments</h6>
-                                                
-                                                <div class="mb-3 p-3 bg-light rounded border">
-                                                    <label class="form-label small fw-bold d-block">Primary Image</label>
-                                                    <div class="d-flex align-items-center gap-3">
-                                                        <img src="<?= asset($prod['primary_image']) ?>" alt="Primary" class="border rounded" style="width: 55px; height: 60px; object-fit: cover;">
-                                                        <div class="flex-grow-1">
-                                                            <input type="file" name="primary_image" class="form-control form-control-sm" accept="image/*">
-                                                        </div>
-                                                    </div>
-                                                </div>
-
-                                                <div class="mb-3">
-                                                    <label class="form-label small fw-bold d-block">Existing Gallery Photos (<?= count($prod['gallery_images'] ?? []) ?>)</label>
-                                                    <?php if (!empty($prod['gallery_images'])): ?>
-                                                        <div class="row g-2 mb-2">
-                                                            <?php foreach ($prod['gallery_images'] as $gImg): ?>
-                                                                <div class="col-md-6">
-                                                                    <div class="p-2 border rounded bg-white d-flex align-items-center gap-2">
-                                                                        <img src="<?= asset($gImg['image_url']) ?>" alt="Gallery" class="border rounded" style="width: 45px; height: 45px; object-fit: cover;">
-                                                                        <div class="flex-grow-1">
-                                                                            <input type="text" name="existing_image_color[<?= $gImg['id'] ?>]" class="form-control form-control-sm py-0" value="<?= e($gImg['color_name'] ?? '') ?>" placeholder="Color name">
-                                                                        </div>
-                                                                        <button type="submit" form="deleteSuperImg_<?= $gImg['id'] ?>" class="btn btn-outline-danger btn-sm p-1" title="Delete">
-                                                                            <i class="bi bi-trash"></i>
-                                                                        </button>
-                                                                    </div>
-                                                                </div>
-                                                            <?php endforeach; ?>
-                                                        </div>
-                                                    <?php endif; ?>
-                                                </div>
-
-                                                <div class="mb-3 p-3 bg-light rounded border">
-                                                    <label class="form-label small fw-bold d-block">Upload More Photos</label>
-                                                    <input type="file" name="gallery_images[]" multiple class="form-control form-control-sm mb-2" accept="image/*" onchange="renderUploadSlots(this, 'superSlots_<?= $prod['id'] ?>', 'super_color_input_<?= $prod['id'] ?>')">
-                                                    <div id="superSlots_<?= $prod['id'] ?>"></div>
-                                                </div>
-
-                                                <div class="row g-3 mb-3">
-                                                    <div class="col-md-6">
-                                                        <label class="form-label small fw-bold">Status</label>
-                                                        <select name="status" class="form-select">
-                                                            <option value="published" <?= ($prod['status'] === 'published') ? 'selected' : '' ?>>Published</option>
-                                                            <option value="draft" <?= ($prod['status'] === 'draft') ? 'selected' : '' ?>>Draft</option>
-                                                            <option value="archived" <?= ($prod['status'] === 'archived') ? 'selected' : '' ?>>Archived</option>
-                                                        </select>
-                                                    </div>
-                                                </div>
-
-                                                <div class="border rounded-3 p-3 bg-light mb-3">
-                                                    <div class="d-flex align-items-center justify-content-between mb-2 pb-2 border-bottom">
-                                                        <div>
-                                                            <strong class="text-dark d-block small"><span class="text-warning">★</span> Homepage "Best Selling Pieces" Section</strong>
-                                                            <small class="text-muted">Show this product in the Bestseller collection on the homepage</small>
-                                                        </div>
-                                                        <div class="form-check form-switch fs-5">
-                                                            <input class="form-check-input cursor-pointer" type="checkbox" name="is_bestseller" value="1" id="s_best_<?= $prod['id'] ?>" <?= $prod['is_bestseller'] ? 'checked' : '' ?>>
-                                                        </div>
-                                                    </div>
-                                                    <div class="d-flex gap-3">
-                                                        <div class="form-check">
-                                                            <input class="form-check-input" type="checkbox" name="is_featured" value="1" id="s_feat_<?= $prod['id'] ?>" <?= $prod['is_featured'] ? 'checked' : '' ?>>
-                                                            <label class="form-check-label small" for="s_feat_<?= $prod['id'] ?>">Featured in Spotlight</label>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <div class="modal-footer bg-light">
-                                                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                                                <button type="submit" class="btn btn-buller-gold">Save Changes</button>
-                                            </div>
-                                        </form>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <?php if (!empty($prod['gallery_images'])): ?>
-                                <?php foreach ($prod['gallery_images'] as $gImg): ?>
-                                    <form id="deleteSuperImg_<?= $gImg['id'] ?>" action="<?= url('admin/products/delete-image') ?>" method="POST" class="d-none">
-                                        <input type="hidden" name="csrf_token" value="<?= Auth::csrfToken() ?>">
-                                        <input type="hidden" name="image_id" value="<?= $gImg['id'] ?>">
-                                        <input type="hidden" name="product_id" value="<?= $prod['id'] ?>">
-                                        <input type="hidden" name="redirect_route" value="superadmin/products">
-                                    </form>
-                                <?php endforeach; ?>
-                            <?php endif; ?>
-
                         <?php endforeach; ?>
                     <?php endif; ?>
                 </tbody>
@@ -311,6 +140,43 @@ require __DIR__ . '/../layouts/admin_header.php';
         </div>
     </div>
 </div>
+
+<!-- Delete Confirmation Modals (Placed outside <table> for valid HTML) -->
+<?php if (!empty($catalog)): ?>
+    <?php foreach ($catalog as $prod): ?>
+        <div class="modal fade" id="deleteProdModal_<?= $prod['id'] ?>" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content border-0 shadow-lg">
+                    <div class="modal-header bg-danger text-white">
+                        <h5 class="modal-title font-serif"><i class="bi bi-exclamation-triangle-fill me-2"></i> Confirm Product Deletion</h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body p-4 text-start">
+                        <p class="mb-2">Are you sure you want to permanently delete this master garment from the catalog?</p>
+                        <div class="p-3 border rounded bg-light mb-3">
+                            <strong class="d-block text-dark"><?= e($prod['title']) ?></strong>
+                            <small class="text-muted font-monospace">SKU: <?= e($prod['sku']) ?></small>
+                        </div>
+                        <div class="alert alert-warning small mb-0">
+                            <i class="bi bi-info-circle me-1"></i> This will safely and permanently purge this item, its multi-market pricing matrix, associated gallery photos, and customer wishlist entries.
+                        </div>
+                    </div>
+                    <div class="modal-footer bg-light">
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                        <form action="<?= url('admin/products/delete') ?>" method="POST" class="d-inline" onsubmit="const b=this.querySelector('button[type=submit]'); if(b){b.disabled=true; b.innerHTML='Deleting...';}">
+                            <input type="hidden" name="csrf_token" value="<?= Auth::csrfToken() ?>">
+                            <input type="hidden" name="product_id" value="<?= $prod['id'] ?>">
+                            <input type="hidden" name="redirect_route" value="superadmin/products">
+                            <button type="submit" class="btn btn-danger btn-sm">
+                                <i class="bi bi-trash me-1"></i> Permanently Delete Product
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    <?php endforeach; ?>
+<?php endif; ?>
 
 <!-- Add Master Product Modal for Super Admin -->
 <div class="modal fade" id="addSuperProductModal" tabindex="-1" aria-hidden="true">
@@ -422,6 +288,25 @@ require __DIR__ . '/../layouts/admin_header.php';
 </div>
 
 <script>
+function filterSuperCatalog() {
+    const q = (document.getElementById('superCatalogSearch')?.value || '').toLowerCase().trim();
+    const status = document.getElementById('superCatalogStatusFilter')?.value || '';
+    const rows = document.querySelectorAll('.super-catalog-row');
+    let visible = 0;
+    rows.forEach(row => {
+        const matchQ = !q || (row.dataset.search || '').includes(q);
+        const matchS = !status || (row.dataset.status || '') === status;
+        if (matchQ && matchS) {
+            row.style.display = '';
+            visible++;
+        } else {
+            row.style.display = 'none';
+        }
+    });
+    const cntEl = document.getElementById('superCatalogCount');
+    if (cntEl) cntEl.textContent = visible;
+}
+
 function renderUploadSlots(input, containerId, colorInputId) {
     const container = document.getElementById(containerId);
     if (!container) return;

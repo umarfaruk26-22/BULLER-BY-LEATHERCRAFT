@@ -94,70 +94,155 @@ if (!function_exists('slugify')) {
     }
 }
 
-if (!function_exists('upload_image_file')) {
-    function upload_image_file(array $file, string $subfolder = 'products'): ?string {
-        if (!isset($file['error']) || $file['error'] !== UPLOAD_ERR_OK) {
-            return null;
+if (!function_exists('upload_image_file_with_error')) {
+    /**
+     * Validate and move a single uploaded image file, returning ['path' => ?string, 'error' => ?string].
+     */
+    function upload_image_file_with_error(array $file, string $subfolder = 'products'): array {
+        $err = $file['error'] ?? UPLOAD_ERR_NO_FILE;
+        $origName = $file['name'] ?? 'image';
+        if ($err === UPLOAD_ERR_NO_FILE) {
+            return ['path' => null, 'error' => null];
         }
-        if (!isset($file['tmp_name']) || !file_exists($file['tmp_name'])) {
-            return null;
+        if ($err !== UPLOAD_ERR_OK) {
+            $errMsg = match ($err) {
+                UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => "'{$origName}' exceeds maximum allowed upload size.",
+                UPLOAD_ERR_PARTIAL => "'{$origName}' was only partially uploaded. Please try again.",
+                default => "Failed to upload '{$origName}' (code {$err})."
+            };
+            return ['path' => null, 'error' => $errMsg];
+        }
+        if (empty($file['tmp_name']) || !file_exists($file['tmp_name'])) {
+            return ['path' => null, 'error' => "Temporary upload file missing for '{$origName}'."];
         }
 
-        $allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+        $allowed = [
+            'image/jpeg'  => 'jpg',
+            'image/pjpeg' => 'jpg',
+            'image/png'   => 'png',
+            'image/x-png' => 'png',
+            'image/webp'  => 'webp',
+            'image/gif'   => 'gif',
+            'image/avif'  => 'avif'
+        ];
         $finfo = finfo_open(FILEINFO_MIME_TYPE);
         $mime = finfo_file($finfo, $file['tmp_name']);
         finfo_close($finfo);
 
-        if (!in_array($mime, $allowed)) {
-            return null;
+        if (!isset($allowed[$mime])) {
+            return ['path' => null, 'error' => "'{$origName}' has unsupported format ({$mime}). Use JPG, PNG, WEBP, GIF, or AVIF."];
         }
 
-        $extMap = [
-            'image/jpeg' => 'jpg',
-            'image/png'  => 'png',
-            'image/webp' => 'webp',
-            'image/gif'  => 'gif'
-        ];
-        $ext = $extMap[$mime] ?? 'jpg';
+        $ext = $allowed[$mime];
         $filename = uniqid('img_', true) . '.' . $ext;
         $targetDir = dirname(__DIR__, 2) . '/assets/images/' . trim($subfolder, '/');
-        
+
         if (!is_dir($targetDir)) {
             @mkdir($targetDir, 0755, true);
         }
 
         $targetPath = $targetDir . '/' . $filename;
         if (move_uploaded_file($file['tmp_name'], $targetPath)) {
-            return 'assets/images/' . trim($subfolder, '/') . '/' . $filename;
+            return ['path' => 'assets/images/' . trim($subfolder, '/') . '/' . $filename, 'error' => null];
         }
 
-        return null;
+        return ['path' => null, 'error' => "Could not save '{$origName}' to server storage."];
+    }
+}
+
+if (!function_exists('upload_image_file')) {
+    function upload_image_file(array $file, string $subfolder = 'products'): ?string {
+        $res = upload_image_file_with_error($file, $subfolder);
+        return $res['path'];
+    }
+}
+
+if (!function_exists('upload_multiple_images_detailed')) {
+    /**
+     * Upload a multi-file input array and return ['uploaded' => [idx => path], 'errors' => [...]].
+     */
+    function upload_multiple_images_detailed(string $inputKey, string $subfolder = 'products'): array {
+        $uploaded = [];
+        $errors = [];
+        if (!isset($_FILES[$inputKey]['name']) || !is_array($_FILES[$inputKey]['name'])) {
+            return ['uploaded' => $uploaded, 'errors' => $errors];
+        }
+        foreach ($_FILES[$inputKey]['name'] as $i => $name) {
+            if ($name === '' || $name === null) {
+                continue;
+            }
+            $singleFile = [
+                'name'     => $name,
+                'type'     => $_FILES[$inputKey]['type'][$i] ?? '',
+                'tmp_name' => $_FILES[$inputKey]['tmp_name'][$i] ?? '',
+                'error'    => $_FILES[$inputKey]['error'][$i] ?? UPLOAD_ERR_NO_FILE,
+                'size'     => $_FILES[$inputKey]['size'][$i] ?? 0,
+            ];
+            $res = upload_image_file_with_error($singleFile, $subfolder);
+            if ($res['path']) {
+                $uploaded[$i] = $res['path'];
+            } elseif ($res['error']) {
+                $errors[] = $res['error'];
+            }
+        }
+        return ['uploaded' => $uploaded, 'errors' => $errors];
     }
 }
 
 if (!function_exists('upload_multiple_images')) {
     function upload_multiple_images(string $inputKey, string $subfolder = 'products'): array {
-        $uploaded = [];
-        if (!isset($_FILES[$inputKey]) || !isset($_FILES[$inputKey]['name']) || !is_array($_FILES[$inputKey]['name'])) {
-            return $uploaded;
+        $res = upload_multiple_images_detailed($inputKey, $subfolder);
+        return $res['uploaded'];
+    }
+}
+
+if (!function_exists('upload_nested_color_images')) {
+    /**
+     * Supports both nested color_photos[rowIdx][fileIdx] and flat color_photos[rowIdx] uploads.
+     * Returns ['by_row' => [rowIdx => [path, ...]], 'errors' => [...]].
+     */
+    function upload_nested_color_images(string $inputKey, string $subfolder = 'products'): array {
+        $byRow = [];
+        $errors = [];
+        if (!isset($_FILES[$inputKey]['name']) || !is_array($_FILES[$inputKey]['name'])) {
+            return ['by_row' => $byRow, 'errors' => $errors];
         }
-        $count = count($_FILES[$inputKey]['name']);
-        for ($i = 0; $i < $count; $i++) {
-            if (isset($_FILES[$inputKey]['error'][$i]) && $_FILES[$inputKey]['error'][$i] === UPLOAD_ERR_OK) {
+        foreach ($_FILES[$inputKey]['name'] as $rowIdx => $namesOrName) {
+            if (is_array($namesOrName)) {
+                foreach ($namesOrName as $fileIdx => $fName) {
+                    if ($fName === '' || $fName === null) continue;
+                    $singleFile = [
+                        'name'     => $fName,
+                        'type'     => $_FILES[$inputKey]['type'][$rowIdx][$fileIdx] ?? '',
+                        'tmp_name' => $_FILES[$inputKey]['tmp_name'][$rowIdx][$fileIdx] ?? '',
+                        'error'    => $_FILES[$inputKey]['error'][$rowIdx][$fileIdx] ?? UPLOAD_ERR_NO_FILE,
+                        'size'     => $_FILES[$inputKey]['size'][$rowIdx][$fileIdx] ?? 0,
+                    ];
+                    $res = upload_image_file_with_error($singleFile, $subfolder);
+                    if ($res['path']) {
+                        $byRow[$rowIdx][] = $res['path'];
+                    } elseif ($res['error']) {
+                        $errors[] = $res['error'];
+                    }
+                }
+            } else {
+                if ($namesOrName === '' || $namesOrName === null) continue;
                 $singleFile = [
-                    'name'     => $_FILES[$inputKey]['name'][$i],
-                    'type'     => $_FILES[$inputKey]['type'][$i],
-                    'tmp_name' => $_FILES[$inputKey]['tmp_name'][$i],
-                    'error'    => $_FILES[$inputKey]['error'][$i],
-                    'size'     => $_FILES[$inputKey]['size'][$i],
+                    'name'     => $namesOrName,
+                    'type'     => $_FILES[$inputKey]['type'][$rowIdx] ?? '',
+                    'tmp_name' => $_FILES[$inputKey]['tmp_name'][$rowIdx] ?? '',
+                    'error'    => $_FILES[$inputKey]['error'][$rowIdx] ?? UPLOAD_ERR_NO_FILE,
+                    'size'     => $_FILES[$inputKey]['size'][$rowIdx] ?? 0,
                 ];
-                $path = upload_image_file($singleFile, $subfolder);
-                if ($path) {
-                    $uploaded[$i] = $path;
+                $res = upload_image_file_with_error($singleFile, $subfolder);
+                if ($res['path']) {
+                    $byRow[$rowIdx][] = $res['path'];
+                } elseif ($res['error']) {
+                    $errors[] = $res['error'];
                 }
             }
         }
-        return $uploaded;
+        return ['by_row' => $byRow, 'errors' => $errors];
     }
 }
 

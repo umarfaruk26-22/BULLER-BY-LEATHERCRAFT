@@ -2,7 +2,24 @@
 use App\Core\MarketContext;
 use App\Core\Wishlist;
 
-$pageTitle = 'Collections';
+$activeFilter = $_GET['filter'] ?? (($route ?? '') === 'sale' ? 'sale' : '');
+$activeCategoryLabel = 'The Master Collection';
+$activeCategoryDesc = null;
+if (isset($activeCategory)) {
+    $activeCategoryLabel = $activeCategory['name'];
+    $activeCategoryDesc = $activeCategory['description'];
+} elseif ($activeFilter === 'new') {
+    $activeCategoryLabel = 'New Arrivals';
+    $activeCategoryDesc = 'Discover our newest handcrafted full-grain leather creations, freshly commissioned for ' . $activeCountry['name'] . '.';
+} elseif ($activeFilter === 'sale') {
+    $activeCategoryLabel = 'Special Archive Sale';
+    $activeCategoryDesc = 'Limited-time atelier offers available for ' . $activeCountry['name'] . '.';
+} elseif ($activeFilter === 'bestseller') {
+    $activeCategoryLabel = 'Best Selling Pieces';
+    $activeCategoryDesc = 'Customer favorites chosen across the globe.';
+}
+
+$pageTitle = isset($activeCategory) || !empty($activeFilter) ? $activeCategoryLabel : 'Collections';
 require __DIR__ . '/../layouts/header.php';
 
 $activeCountry = MarketContext::getCountry();
@@ -14,10 +31,10 @@ $activeCountry = MarketContext::getCountry();
     <div class="container position-relative py-4 text-center">
         <span class="text-uppercase small text-gold" style="letter-spacing: 0.25em;">Buller Leather Collections</span>
         <h1 class="font-serif mt-2 mb-2" style="font-size: 2.8rem; color: #fff;">
-            <?= isset($activeCategory) ? e($activeCategory['name']) : 'The Master Collection' ?>
+            <?= e($activeCategoryLabel) ?>
         </h1>
         <p class="text-light small mx-auto mb-0" style="max-width: 600px; opacity: 0.85;">
-            <?= isset($activeCategory) ? e($activeCategory['description']) : 'Explore handcrafted heirloom leather goods available for immediate fulfillment in ' . e($activeCountry['name']) . '.' ?>
+            <?= $activeCategoryDesc ? e($activeCategoryDesc) : 'Explore handcrafted heirloom leather goods available for immediate fulfillment in ' . e($activeCountry['name']) . '.' ?>
         </p>
     </div>
 </section>
@@ -32,6 +49,12 @@ $activeCountry = MarketContext::getCountry();
             <?php if (isset($activeCategory)): ?>
                 <span class="mx-2">&bull;</span>
                 <span class="text-dark fw-semibold"><?= e($activeCategory['name']) ?></span>
+            <?php elseif ($activeFilter === 'new'): ?>
+                <span class="mx-2">&bull;</span>
+                <span class="text-dark fw-semibold">New Arrivals</span>
+            <?php elseif ($activeFilter === 'sale'): ?>
+                <span class="mx-2">&bull;</span>
+                <span class="text-dark fw-semibold">Special Sale</span>
             <?php endif; ?>
         </div>
         <div class="d-flex align-items-center gap-2">
@@ -57,14 +80,19 @@ $activeCountry = MarketContext::getCountry();
                             <button class="btn btn-outline-dark w-100 text-start d-flex justify-content-between align-items-center py-2 px-3 category-select-btn" type="button" id="categoryDropdownSelector" data-bs-toggle="dropdown" aria-expanded="false" style="border-color: var(--color-gold); background: #ffffff; min-height: 44px;">
                                 <span class="text-truncate">
                                     <i class="bi bi-grid me-2 text-warning"></i> 
-                                    <?= isset($activeCategory) ? e($activeCategory['name']) : 'Select Category...' ?>
+                                    <?= (isset($activeCategory) || !empty($activeFilter)) ? e($activeCategoryLabel) : 'Select Category...' ?>
                                 </span>
                                 <i class="bi bi-chevron-down ms-2 small text-muted"></i>
                             </button>
-                            <ul class="dropdown-menu dropdown-menu-buller shadow-lg border-0 w-100 py-2" aria-labelledby="categoryDropdownSelector">
+                            <ul class="dropdown-menu dropdown-menu-buller shadow-lg border-0 w-100 py-2" aria-labelledby="categoryDropdownSelector" style="max-height: 60vh; overflow-y: auto;">
                                 <li>
-                                    <a class="dropdown-item py-2 px-3 <?= (!isset($_GET['category']) && empty($_GET['filter'])) ? 'active fw-bold' : '' ?>" href="<?= url('shop') ?>">
+                                    <a class="dropdown-item py-2 px-3 <?= (!isset($_GET['category']) && empty($activeFilter)) ? 'active fw-bold' : '' ?>" href="<?= url('shop') ?>">
                                         <i class="bi bi-grid-3x3-gap me-2 text-warning"></i> All Categories
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item py-2 px-3 fw-semibold text-primary <?= ($activeFilter === 'new') ? 'active fw-bold' : '' ?>" href="<?= url('shop?filter=new') ?>">
+                                        <i class="bi bi-sparkles me-2 text-primary"></i> New Arrivals
                                     </a>
                                 </li>
                                 <li><hr class="dropdown-divider my-1"></li>
@@ -89,7 +117,7 @@ $activeCountry = MarketContext::getCountry();
                                     </li>
                                 <?php endforeach; ?>
                                 <li><hr class="dropdown-divider my-1"></li>
-                                <li><a class="dropdown-item py-2 px-3 text-danger fw-semibold <?= (($_GET['filter'] ?? '') === 'sale') ? 'active' : '' ?>" href="<?= url('shop?filter=sale') ?>"><i class="bi bi-stars me-2 text-warning"></i> Sale</a></li>
+                                <li><a class="dropdown-item py-2 px-3 text-danger fw-semibold <?= ($activeFilter === 'sale') ? 'active' : '' ?>" href="<?= url('shop?filter=sale') ?>"><i class="bi bi-stars me-2 text-warning"></i> Sale</a></li>
                             </ul>
                         </div>
                         <a href="<?= url('shop') ?>" class="btn btn-buller-primary py-2 px-3 text-nowrap d-inline-flex align-items-center justify-content-center gap-1" style="min-height: 44px;">
@@ -99,8 +127,11 @@ $activeCountry = MarketContext::getCountry();
 
                     <!-- Category Quick Text Pills -->
                     <div class="d-flex flex-wrap gap-2 pt-1">
-                        <a href="<?= url('shop') ?>" class="category-text-pill <?= (!isset($_GET['category']) && empty($_GET['filter'])) ? 'active' : '' ?>">
+                        <a href="<?= url('shop') ?>" class="category-text-pill <?= (!isset($_GET['category']) && empty($activeFilter)) ? 'active' : '' ?>">
                             <i class="bi bi-grid-fill me-1 text-warning"></i> All
+                        </a>
+                        <a href="<?= url('shop?filter=new') ?>" class="category-text-pill <?= ($activeFilter === 'new') ? 'active' : '' ?>" style="<?= ($activeFilter !== 'new') ? 'border-color: #93c5fd; color: #1d4ed8;' : '' ?>">
+                            <i class="bi bi-sparkles me-1"></i> New Arrivals
                         </a>
                         <?php foreach ($categories as $cat): 
                             $icon = $catIcons[$cat['slug']] ?? 'bi-box-seam';
@@ -110,7 +141,7 @@ $activeCountry = MarketContext::getCountry();
                                 <i class="bi <?= $icon ?> me-1 text-gold"></i> <?= e($cat['name']) ?>
                             </a>
                         <?php endforeach; ?>
-                        <a href="<?= url('shop?filter=sale') ?>" class="category-text-pill text-danger border-danger <?= (($_GET['filter'] ?? '') === 'sale') ? 'active' : '' ?>">
+                        <a href="<?= url('shop?filter=sale') ?>" class="category-text-pill text-danger border-danger <?= ($activeFilter === 'sale') ? 'active' : '' ?>">
                             <i class="bi bi-stars me-1 text-danger"></i> Sale
                         </a>
                     </div>
@@ -141,8 +172,13 @@ $activeCountry = MarketContext::getCountry();
                             <h6 class="text-uppercase small fw-bold mb-3" style="letter-spacing: 0.1em; color: var(--color-gold-dark);">Categories</h6>
                             <ul class="list-unstyled mb-0">
                                 <li class="mb-2">
-                                    <a href="<?= url('shop') ?>" class="d-flex justify-content-between align-items-center <?= (!isset($_GET['category'])) ? 'fw-bold text-dark' : 'text-muted' ?>" style="font-size: 0.9rem;">
+                                    <a href="<?= url('shop') ?>" class="d-flex justify-content-between align-items-center <?= (!isset($_GET['category']) && empty($activeFilter)) ? 'fw-bold text-dark' : 'text-muted' ?>" style="font-size: 0.9rem;">
                                         <span>All Products</span>
+                                    </a>
+                                </li>
+                                <li class="mb-2">
+                                    <a href="<?= url('shop?filter=new') ?>" class="d-flex justify-content-between align-items-center <?= ($activeFilter === 'new') ? 'fw-bold text-primary' : 'text-primary' ?>" style="font-size: 0.9rem;">
+                                        <span><i class="bi bi-sparkles me-1"></i> New Arrivals</span>
                                     </a>
                                 </li>
                                 <?php foreach ($categories as $cat): ?>
@@ -194,13 +230,26 @@ $activeCountry = MarketContext::getCountry();
                         Displaying <strong><?= count($products) ?></strong> artisan creations available in <?= e($activeCountry['name']) ?>
                     </span>
 
+                    <?php
+                    $baseSortParams = [];
+                    if (isset($_GET['category']) && $_GET['category'] !== '') $baseSortParams['category'] = $_GET['category'];
+                    if (isset($_GET['filter']) && $_GET['filter'] !== '') $baseSortParams['filter'] = $_GET['filter'];
+                    if (isset($_GET['q']) && $_GET['q'] !== '') $baseSortParams['q'] = $_GET['q'];
+                    $buildSortUrl = function (?string $sortVal = null) use ($baseSortParams) {
+                        $p = $baseSortParams;
+                        if ($sortVal) $p['sort'] = $sortVal;
+                        $qs = http_build_query($p);
+                        return url('shop' . ($qs ? '?' . $qs : ''));
+                    };
+                    $curSort = $_GET['sort'] ?? '';
+                    ?>
                     <div class="d-flex align-items-center gap-2">
                         <label for="sortSelect" class="small text-muted text-nowrap">Sort By:</label>
                         <select id="sortSelect" class="form-select form-select-sm" style="width: auto; min-width: 170px;" onchange="location = this.value;">
-                            <option value="<?= url('shop' . (isset($_GET['category']) ? '?category=' . urlencode($_GET['category']) : '')) ?>" <?= empty($_GET['sort']) ? 'selected' : '' ?>>Featured Creations</option>
-                            <option value="<?= url('shop?sort=price_asc' . (isset($_GET['category']) ? '&category=' . urlencode($_GET['category']) : '')) ?>" <?= (($_GET['sort'] ?? '') === 'price_asc') ? 'selected' : '' ?>>Price: Low to High</option>
-                            <option value="<?= url('shop?sort=price_desc' . (isset($_GET['category']) ? '&category=' . urlencode($_GET['category']) : '')) ?>" <?= (($_GET['sort'] ?? '') === 'price_desc') ? 'selected' : '' ?>>Price: High to Low</option>
-                            <option value="<?= url('shop?sort=newest' . (isset($_GET['category']) ? '&category=' . urlencode($_GET['category']) : '')) ?>" <?= (($_GET['sort'] ?? '') === 'newest') ? 'selected' : '' ?>>Newest Arrivals</option>
+                            <option value="<?= $buildSortUrl(null) ?>" <?= ($curSort === '' || $curSort === 'newest') ? 'selected' : '' ?>>Newest Arrivals</option>
+                            <option value="<?= $buildSortUrl('featured') ?>" <?= ($curSort === 'featured') ? 'selected' : '' ?>>Featured Creations</option>
+                            <option value="<?= $buildSortUrl('price_asc') ?>" <?= ($curSort === 'price_asc') ? 'selected' : '' ?>>Price: Low to High</option>
+                            <option value="<?= $buildSortUrl('price_desc') ?>" <?= ($curSort === 'price_desc') ? 'selected' : '' ?>>Price: High to Low</option>
                         </select>
                     </div>
                 </div>

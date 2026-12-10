@@ -32,6 +32,14 @@ if (str_starts_with($route, 'product/')) {
 // Inform Auth of current route context for isolated multi-role sessions
 Auth::setRoute($route);
 
+// Prevent browser/proxy/BFcache caching on admin & superadmin pages
+if ($route === 'admin' || str_starts_with($route, 'admin/') || $route === 'superadmin' || str_starts_with($route, 'superadmin/')) {
+    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+    header('Cache-Control: post-check=0, pre-check=0', false);
+    header('Pragma: no-cache');
+    header('Expires: Thu, 01 Jan 1970 00:00:00 GMT');
+}
+
 // Global Category Helper
 $catStmt = $db->query("SELECT * FROM categories WHERE status = 'active' ORDER BY sort_order ASC");
 $categories = $catStmt->fetchAll();
@@ -85,7 +93,7 @@ switch ($route) {
         $categorySlug = $_GET['category'] ?? null;
         $filter = $_GET['filter'] ?? (($route === 'sale') ? 'sale' : null);
         $search = $_GET['q'] ?? null;
-        $sort = $_GET['sort'] ?? 'featured';
+        $sort = $_GET['sort'] ?? 'newest';
 
         $sql = "SELECT p.*, c.name as category_name, c.slug as category_slug,
                        pcp.original_price, pcp.discount_price, pcp.discount_start_date, pcp.discount_end_date, pcp.stock_quantity
@@ -124,10 +132,10 @@ switch ($route) {
             $sql .= " ORDER BY COALESCE(pcp.discount_price, pcp.original_price) ASC";
         } elseif ($sort === 'price_desc') {
             $sql .= " ORDER BY COALESCE(pcp.discount_price, pcp.original_price) DESC";
-        } elseif ($sort === 'newest') {
-            $sql .= " ORDER BY p.id DESC";
+        } elseif ($sort === 'featured') {
+            $sql .= " ORDER BY p.is_featured DESC, p.id DESC";
         } else {
-            $sql .= " ORDER BY p.is_featured DESC, p.id ASC";
+            $sql .= " ORDER BY p.id DESC";
         }
 
         $prodStmt = $db->prepare($sql);
@@ -898,7 +906,7 @@ switch ($route) {
 
     case 'superadmin/products':
         Auth::requireSuperAdmin();
-        $catStmt = $db->query("SELECT p.*, COALESCE(c.name, 'Uncategorized') as category_name FROM products p LEFT JOIN categories c ON p.category_id = c.id ORDER BY p.id ASC");
+        $catStmt = $db->query("SELECT p.*, COALESCE(c.name, 'Uncategorized') as category_name FROM products p LEFT JOIN categories c ON p.category_id = c.id ORDER BY p.id DESC");
         $catalog = $catStmt->fetchAll();
         $imgStmt = $db->prepare("SELECT * FROM product_images WHERE product_id = ? ORDER BY sort_order ASC, id ASC");
         foreach ($catalog as &$prod) {
@@ -1073,7 +1081,7 @@ switch ($route) {
                         FROM products p
                         LEFT JOIN categories c ON p.category_id = c.id
                         LEFT JOIN product_country_pricing pcp ON p.id = pcp.product_id AND pcp.country_id = ?
-                        ORDER BY p.id ASC";
+                        ORDER BY p.id DESC";
             $prodStmt = $db->prepare($prodSql);
             $prodStmt->execute([$selectedCountryId]);
             $products = $prodStmt->fetchAll();
@@ -1164,34 +1172,59 @@ switch ($route) {
             $isNewArrival = isset($_POST['is_new_arrival']) ? 1 : 0;
             $status = in_array($_POST['status'] ?? '', ['published', 'draft', 'archived']) ? $_POST['status'] : 'published';
 
-            // Upload dedicated color photos
-            $uploadedColorPhotos = [];
+            $uploadErrors = [];
+
+            // Upload dedicated color photos (supports multiple photos per color row & flat arrays)
+            $uploadedColorPhotosByRow = [];
             if (isset($_FILES['color_photos'])) {
-                $uploadedColorPhotos = upload_multiple_images('color_photos', 'products');
+                $cRes = upload_nested_color_images('color_photos', 'products');
+                $uploadedColorPhotosByRow = $cRes['by_row'];
+                $uploadErrors = array_merge($uploadErrors, $cRes['errors']);
             }
 
             // Upload gallery images
             $uploadedGallery = [];
             if (isset($_FILES['gallery_images'])) {
-                $uploadedGallery = upload_multiple_images('gallery_images', 'products');
+                $gRes = upload_multiple_images_detailed('gallery_images', 'products');
+                $uploadedGallery = $gRes['uploaded'];
+                $uploadErrors = array_merge($uploadErrors, $gRes['errors']);
             }
 
-            // Primary image upload or fallback
+            $galleryColors = $_POST['gallery_colors'] ?? [];
+            $galleryAngles = $_POST['gallery_angles'] ?? [];
+            $colorNamesMap = $_POST['color_names'] ?? [];
+
+            // Primary image upload, selected gallery index, or clean fallback
             $primaryImage = null;
-            if (isset($_FILES['primary_image']) && $_FILES['primary_image']['error'] === UPLOAD_ERR_OK) {
-                $uploaded = upload_image_file($_FILES['primary_image'], 'products');
-                if ($uploaded) {
-                    $primaryImage = $uploaded;
+            $primaryColor = !empty($color) ? trim(explode(',', $color)[0]) : null;
+            $primaryAlt = $title . ' Primary View';
+
+            if (isset($_FILES['primary_image']) && $_FILES['primary_image']['error'] !== UPLOAD_ERR_NO_FILE) {
+                $pRes = upload_image_file_with_error($_FILES['primary_image'], 'products');
+                if ($pRes['path']) {
+                    $primaryImage = $pRes['path'];
+                } elseif ($pRes['error']) {
+                    $uploadErrors[] = $pRes['error'];
                 }
             } elseif (!empty($_POST['primary_image_url'])) {
                 $primaryImage = trim($_POST['primary_image_url']);
             }
 
             if (!$primaryImage) {
-                if (!empty($uploadedGallery)) {
-                    $primaryImage = reset($uploadedGallery);
-                } elseif (!empty($uploadedColorPhotos)) {
-                    $primaryImage = reset($uploadedColorPhotos);
+                $prefGalIdx = isset($_POST['primary_gallery_index']) ? (int)$_POST['primary_gallery_index'] : null;
+                if ($prefGalIdx !== null && isset($uploadedGallery[$prefGalIdx])) {
+                    $primaryImage = $uploadedGallery[$prefGalIdx];
+                    $primaryColor = !empty($galleryColors[$prefGalIdx]) ? trim($galleryColors[$prefGalIdx]) : null;
+                    $primaryAlt = !empty($galleryAngles[$prefGalIdx]) ? ($title . ' - ' . trim($galleryAngles[$prefGalIdx])) : $primaryAlt;
+                } elseif (!empty($uploadedGallery)) {
+                    $firstIdx = array_key_first($uploadedGallery);
+                    $primaryImage = $uploadedGallery[$firstIdx];
+                    $primaryColor = !empty($galleryColors[$firstIdx]) ? trim($galleryColors[$firstIdx]) : null;
+                    $primaryAlt = !empty($galleryAngles[$firstIdx]) ? ($title . ' - ' . trim($galleryAngles[$firstIdx])) : $primaryAlt;
+                } elseif (!empty($uploadedColorPhotosByRow)) {
+                    $firstRowIdx = array_key_first($uploadedColorPhotosByRow);
+                    $primaryImage = $uploadedColorPhotosByRow[$firstRowIdx][0];
+                    $primaryColor = !empty($colorNamesMap[$firstRowIdx]) ? trim($colorNamesMap[$firstRowIdx]) : $primaryColor;
                 } else {
                     $primaryImage = 'assets/images/products/briefcase-1.jpg';
                 }
@@ -1241,30 +1274,28 @@ switch ($route) {
 
             // Gallery images & color assignments
             $insImg = $db->prepare("INSERT INTO product_images (product_id, image_url, alt_text, color_name, sort_order) VALUES (?, ?, ?, ?, ?)");
-            
-            // First color from comma-separated list
-            $firstColor = !empty($color) ? trim(explode(',', $color)[0]) : null;
-            $insImg->execute([$productId, $primaryImage, $title . ' Primary View', $firstColor, 0]);
+            $insImg->execute([$productId, $primaryImage, $primaryAlt, $primaryColor, 0]);
 
             $order = 1;
-            // Insert color-dedicated photos
-            if (!empty($uploadedColorPhotos)) {
-                $colorNames = $_POST['color_names'] ?? [];
-                foreach ($uploadedColorPhotos as $idx => $imgPath) {
-                    if ($imgPath === $primaryImage) continue;
-                    $cTag = !empty($colorNames[$idx]) ? trim($colorNames[$idx]) : null;
-                    $insImg->execute([$productId, $imgPath, $title . ' - ' . ($cTag ?: 'Color ' . $order), $cTag, $order]);
-                    $order++;
+            // Insert color-dedicated photos (multiple photos per color supported)
+            if (!empty($uploadedColorPhotosByRow)) {
+                foreach ($uploadedColorPhotosByRow as $rIdx => $paths) {
+                    $cTag = !empty($colorNamesMap[$rIdx]) ? trim($colorNamesMap[$rIdx]) : null;
+                    foreach ($paths as $imgPath) {
+                        if ($imgPath === $primaryImage) continue;
+                        $insImg->execute([$productId, $imgPath, $title . ' - ' . ($cTag ?: 'Color ' . $order), $cTag, $order]);
+                        $order++;
+                    }
                 }
             }
 
             // Gallery images support
             if (!empty($uploadedGallery)) {
-                $galleryColors = $_POST['gallery_colors'] ?? [];
                 foreach ($uploadedGallery as $idx => $imgPath) {
                     if ($imgPath === $primaryImage) continue;
                     $colorTag = !empty($galleryColors[$idx]) ? trim($galleryColors[$idx]) : null;
-                    $insImg->execute([$productId, $imgPath, $title . ' - ' . ($colorTag ?: 'Angle ' . $order), $colorTag, $order]);
+                    $angleTag = !empty($galleryAngles[$idx]) ? trim($galleryAngles[$idx]) : ($colorTag ?: 'Angle ' . $order);
+                    $insImg->execute([$productId, $imgPath, $title . ' - ' . $angleTag, $colorTag, $order]);
                     $order++;
                 }
             }
@@ -1272,6 +1303,9 @@ switch ($route) {
             $db->commit();
             AuditLogger::log(Auth::id(), 'create_product', 'products', $productId, ['title' => $title, 'sku' => $sku]);
             flash('admin_success', "Product '{$title}' successfully published to the catalog!");
+            if (!empty($uploadErrors)) {
+                flash('admin_error', 'Some photos could not be uploaded: ' . implode(' | ', $uploadErrors));
+            }
             } catch (\Throwable $e) {
                 if ($db->inTransaction()) $db->rollBack();
                 flash('admin_error', 'Product creation failed: ' . $e->getMessage());
@@ -1437,11 +1471,13 @@ switch ($route) {
                 }
             }
 
+            $uploadErrors = [];
+
             // 3. Replace existing photos if new file was selected
             if (isset($_FILES['replace_color_photo']) && is_array($_FILES['replace_color_photo']['name'])) {
                 $upImgUrl = $db->prepare("UPDATE product_images SET image_url = ? WHERE id = ? AND product_id = ?");
                 foreach ($_FILES['replace_color_photo']['name'] as $imgId => $rName) {
-                    if (!empty($rName) && $_FILES['replace_color_photo']['error'][$imgId] === UPLOAD_ERR_OK) {
+                    if (!empty($rName) && ($_FILES['replace_color_photo']['error'][$imgId] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
                         $singleFile = [
                             'name'     => $_FILES['replace_color_photo']['name'][$imgId],
                             'type'     => $_FILES['replace_color_photo']['type'][$imgId],
@@ -1449,17 +1485,20 @@ switch ($route) {
                             'error'    => $_FILES['replace_color_photo']['error'][$imgId],
                             'size'     => $_FILES['replace_color_photo']['size'][$imgId],
                         ];
-                        $uploadedPath = upload_image_file($singleFile, 'products');
-                        if ($uploadedPath) {
-                            $upImgUrl->execute([$uploadedPath, (int)$imgId, $productId]);
+                        $rRes = upload_image_file_with_error($singleFile, 'products');
+                        if ($rRes['path']) {
+                            $upImgUrl->execute([$rRes['path'], (int)$imgId, $productId]);
+                        } elseif ($rRes['error']) {
+                            $uploadErrors[] = $rRes['error'];
                         }
                     }
                 }
             }
 
-            // 4. Upload any new dedicated color photos
+            // 4. Upload any new dedicated color photos (multiple photos per color supported)
             if (isset($_FILES['new_color_photos'])) {
-                $newUploaded = upload_multiple_images('new_color_photos', 'products');
+                $ncRes = upload_nested_color_images('new_color_photos', 'products');
+                $uploadErrors = array_merge($uploadErrors, $ncRes['errors']);
                 $newNames = $_POST['new_color_names'] ?? [];
                 $insImg = $db->prepare("INSERT INTO product_images (product_id, image_url, alt_text, color_name, sort_order) VALUES (?, ?, ?, ?, ?)");
                 
@@ -1467,32 +1506,61 @@ switch ($route) {
                 $maxStmt->execute([$productId]);
                 $currMax = (int)$maxStmt->fetchColumn();
 
-                foreach ($newUploaded as $idx => $imgPath) {
-                    $currMax++;
-                    $cTag = !empty($newNames[$idx]) ? trim($newNames[$idx]) : null;
-                    $insImg->execute([$productId, $imgPath, $title . ' - ' . ($cTag ?: 'Variant'), $cTag, $currMax]);
+                foreach ($ncRes['by_row'] as $rIdx => $paths) {
+                    $cTag = !empty($newNames[$rIdx]) ? trim($newNames[$rIdx]) : null;
+                    foreach ($paths as $imgPath) {
+                        $currMax++;
+                        $insImg->execute([$productId, $imgPath, $title . ' - ' . ($cTag ?: 'Variant'), $cTag, $currMax]);
+                    }
                 }
             }
 
-            // 5. Legacy gallery photos support
+            // 5. Additional multi-angle gallery photos support
             if (isset($_FILES['gallery_images'])) {
-                $newUploaded = upload_multiple_images('gallery_images', 'products');
+                $gRes = upload_multiple_images_detailed('gallery_images', 'products');
+                $uploadErrors = array_merge($uploadErrors, $gRes['errors']);
                 $newGalleryColors = $_POST['gallery_colors'] ?? [];
+                $newGalleryAngles = $_POST['gallery_angles'] ?? [];
                 $insImg = $db->prepare("INSERT INTO product_images (product_id, image_url, alt_text, color_name, sort_order) VALUES (?, ?, ?, ?, ?)");
                 
                 $maxStmt = $db->prepare("SELECT COALESCE(MAX(sort_order), 0) FROM product_images WHERE product_id = ?");
                 $maxStmt->execute([$productId]);
                 $currMax = (int)$maxStmt->fetchColumn();
 
-                foreach ($newUploaded as $idx => $imgPath) {
+                foreach ($gRes['uploaded'] as $idx => $imgPath) {
                     $currMax++;
                     $cTag = !empty($newGalleryColors[$idx]) ? trim($newGalleryColors[$idx]) : null;
-                    $insImg->execute([$productId, $imgPath, $title . ' - ' . ($cTag ?: 'Gallery'), $cTag, $currMax]);
+                    $aTag = !empty($newGalleryAngles[$idx]) ? trim($newGalleryAngles[$idx]) : ($cTag ?: 'Gallery');
+                    $insImg->execute([$productId, $imgPath, $title . ' - ' . $aTag, $cTag, $currMax]);
+                }
+            }
+
+            // 6. Sync Primary Image if explicitly chosen or if old primary image was deleted
+            if (!empty($_POST['set_primary_image_id'])) {
+                $primId = (int)$_POST['set_primary_image_id'];
+                if (!in_array((string)$primId, array_map('strval', $deletedIds))) {
+                    $pUrlStmt = $db->prepare("SELECT image_url FROM product_images WHERE id = ? AND product_id = ? LIMIT 1");
+                    $pUrlStmt->execute([$primId, $productId]);
+                    $chosenUrl = $pUrlStmt->fetchColumn();
+                    if ($chosenUrl) {
+                        $db->prepare("UPDATE products SET primary_image = ? WHERE id = ?")->execute([$chosenUrl, $productId]);
+                    }
+                }
+            } else {
+                // If current primary_image is no longer in remaining product_images and user didn't upload a new primary_image, promote first remaining photo
+                $remStmt = $db->prepare("SELECT image_url FROM product_images WHERE product_id = ? ORDER BY sort_order ASC, id ASC");
+                $remStmt->execute([$productId]);
+                $remUrls = $remStmt->fetchAll(PDO::FETCH_COLUMN);
+                if (!empty($remUrls) && !in_array($primaryImage, $remUrls)) {
+                    $db->prepare("UPDATE products SET primary_image = ? WHERE id = ?")->execute([$remUrls[0], $productId]);
                 }
             }
 
             AuditLogger::log(Auth::id(), 'update_product', 'products', $productId, ['title' => $title]);
             flash('admin_success', "Product '{$title}' updated successfully!");
+            if (!empty($uploadErrors)) {
+                flash('admin_error', 'Some photos could not be uploaded: ' . implode(' | ', $uploadErrors));
+            }
 
             $defaultRedirect = Auth::isSuperAdmin() ? 'superadmin/products' : ('admin/products?country_id=' . $currentCountryId);
             $redirectTarget = !empty($_POST['redirect_route']) ? $_POST['redirect_route'] : $defaultRedirect;
@@ -1549,13 +1617,37 @@ switch ($route) {
     case 'admin/products/delete':
         if (!Auth::isCountryAdmin()) redirect('admin');
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            if (!Auth::verifyCsrfToken($_POST['csrf_token'] ?? '')) die("Security token mismatch.");
-            $productId = (int)($_POST['product_id'] ?? 0);
             $currentCountryId = (int)($_POST['country_id'] ?? 1);
+            $defaultRedirect = Auth::isSuperAdmin() ? 'superadmin/products' : ('admin/products?country_id=' . $currentCountryId);
+            $redirectTarget = !empty($_POST['redirect_route']) ? $_POST['redirect_route'] : $defaultRedirect;
 
-            $stmt = $db->prepare("SELECT title FROM products WHERE id = ?");
+            if (!Auth::verifyCsrfToken($_POST['csrf_token'] ?? '')) {
+                flash('admin_error', 'Session security token expired. Please try deleting the product again.');
+                redirect($redirectTarget);
+            }
+            $productId = (int)($_POST['product_id'] ?? 0);
+            if ($productId <= 0) {
+                flash('admin_error', 'Invalid product selected for deletion.');
+                redirect($redirectTarget);
+            }
+
+            $stmt = $db->prepare("SELECT title, primary_image FROM products WHERE id = ?");
             $stmt->execute([$productId]);
-            $title = $stmt->fetchColumn() ?: 'Product';
+            $prodRow = $stmt->fetch();
+            if (!$prodRow) {
+                flash('admin_error', 'Product already deleted or not found.');
+                redirect($redirectTarget);
+            }
+            $title = $prodRow['title'] ?: 'Product';
+
+            // Collect image paths before deleting DB rows so orphan uploaded files can be cleaned from disk
+            $imgPathsStmt = $db->prepare("SELECT image_url FROM product_images WHERE product_id = ?");
+            $imgPathsStmt->execute([$productId]);
+            $candidateFiles = $imgPathsStmt->fetchAll(PDO::FETCH_COLUMN);
+            if (!empty($prodRow['primary_image'])) {
+                $candidateFiles[] = $prodRow['primary_image'];
+            }
+            $candidateFiles = array_unique(array_filter($candidateFiles));
 
             try {
                 $db->beginTransaction();
@@ -1567,6 +1659,20 @@ switch ($route) {
                 $db->prepare("DELETE FROM products WHERE id = ?")->execute([$productId]);
                 $db->commit();
 
+                // Remove orphan uploaded files (only generated img_* files inside assets/images/products/)
+                foreach ($candidateFiles as $relPath) {
+                    if (str_starts_with($relPath, 'assets/images/products/img_')) {
+                        $chkRef = $db->prepare("SELECT (SELECT COUNT(*) FROM products WHERE primary_image = ?) + (SELECT COUNT(*) FROM product_images WHERE image_url = ?)");
+                        $chkRef->execute([$relPath, $relPath]);
+                        if ((int)$chkRef->fetchColumn() === 0) {
+                            $fullPath = __DIR__ . '/' . $relPath;
+                            if (file_exists($fullPath) && is_file($fullPath)) {
+                                @unlink($fullPath);
+                            }
+                        }
+                    }
+                }
+
                 AuditLogger::log(Auth::id(), 'delete_product', 'products', $productId, ['title' => $title]);
                 flash('admin_success', "Product '{$title}' permanently removed from catalog.");
             } catch (\Throwable $ex) {
@@ -1574,8 +1680,6 @@ switch ($route) {
                 flash('admin_error', "Error deleting product: " . $ex->getMessage());
             }
 
-            $defaultRedirect = Auth::isSuperAdmin() ? 'superadmin/products' : ('admin/products?country_id=' . $currentCountryId);
-            $redirectTarget = !empty($_POST['redirect_route']) ? $_POST['redirect_route'] : $defaultRedirect;
             redirect($redirectTarget);
         }
         break;

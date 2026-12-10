@@ -25,8 +25,28 @@ require __DIR__ . '/../layouts/admin_header.php';
 
     <!-- Products Data Table Card -->
     <div class="bg-white border p-4 shadow-soft" style="border-color: var(--admin-card-border); border-radius: 4px;">
+        <div class="row g-2 align-items-center justify-content-between mb-3 pb-3 border-bottom">
+            <div class="col-md-5">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-light"><i class="bi bi-search text-muted"></i></span>
+                    <input type="text" id="regionalCatalogSearch" class="form-control" placeholder="Search by product name, SKU, or category..." oninput="filterRegionalCatalog()">
+                </div>
+            </div>
+            <div class="col-md-3">
+                <select id="regionalCatalogStatusFilter" class="form-select form-select-sm" onchange="filterRegionalCatalog()">
+                    <option value="">All Statuses</option>
+                    <option value="published">Published Only</option>
+                    <option value="draft">Draft Only</option>
+                    <option value="archived">Archived Only</option>
+                </select>
+            </div>
+            <div class="col-md-4 text-md-end small text-muted">
+                Showing <strong id="regionalCatalogCount"><?= count($products ?? []) ?></strong> products
+            </div>
+        </div>
+
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
+            <table class="table table-hover align-middle mb-0" id="regionalCatalogTable">
                 <thead class="table-light small text-uppercase">
                     <tr>
                         <th style="width: 28%;">Artisan Piece</th>
@@ -49,7 +69,7 @@ require __DIR__ . '/../layouts/admin_header.php';
                             $galleryCount = !empty($p['gallery_images']) ? count($p['gallery_images']) : 0;
                             $colorList = !empty($p['color']) ? array_map('trim', explode(',', $p['color'])) : [];
                             ?>
-                            <tr>
+                            <tr class="regional-catalog-row" data-search="<?= e(strtolower($p['title'] . ' ' . $p['sku'] . ' ' . $p['category_name'])) ?>" data-status="<?= e($p['status']) ?>">
                                 <td>
                                     <div class="d-flex align-items-center gap-3">
                                         <div class="position-relative">
@@ -125,280 +145,6 @@ require __DIR__ . '/../layouts/admin_header.php';
                                     </button>
                                 </td>
                             </tr>
-
-                            <!-- ========================================== -->
-                            <!-- EDIT PRODUCT MODAL (FULL CRUD + COLOR PHOTOS) -->
-                            <!-- ========================================== -->
-                            <div class="modal fade" id="editProductModal_<?= $p['id'] ?>" tabindex="-1" aria-hidden="true">
-                                <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-                                    <div class="modal-content border-0 shadow-lg">
-                                        <div class="modal-header bg-dark text-white">
-                                            <h5 class="modal-title font-serif">Edit Product: <?= e($p['title']) ?></h5>
-                                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                                        </div>
-                                        <form action="<?= url('admin/products/edit') ?>" method="POST" enctype="multipart/form-data">
-                                            <input type="hidden" name="csrf_token" value="<?= Auth::csrfToken() ?>">
-                                            <input type="hidden" name="product_id" value="<?= $p['id'] ?>">
-                                            <input type="hidden" name="country_id" value="<?= $currentCountry['id'] ?>">
-                                            <input type="hidden" name="redirect_route" value="admin/products?country_id=<?= $currentCountry['id'] ?>">
-
-                                            <div class="modal-body p-4 text-start">
-                                                <!-- SECTION 1: MASTER ATTRIBUTES -->
-                                                <h6 class="text-uppercase fw-bold text-muted small border-bottom pb-2 mb-3">1. Master Piece Information</h6>
-                                                
-                                                <div class="row g-3 mb-3">
-                                                    <div class="col-md-8">
-                                                        <label class="form-label small fw-bold">Product Title *</label>
-                                                        <input type="text" name="title" class="form-control" value="<?= e($p['title']) ?>" required>
-                                                    </div>
-                                                    <div class="col-md-4">
-                                                        <label class="form-label small fw-bold">SKU Identifier</label>
-                                                        <input type="text" name="sku" class="form-control font-monospace" value="<?= e($p['sku']) ?>" required>
-                                                    </div>
-                                                </div>
-
-                                                <div class="row g-3 mb-3">
-                                                    <div class="col-md-6">
-                                                        <label class="form-label small fw-bold">Category *</label>
-                                                        <select name="category_id" class="form-select" required>
-                                                            <?php foreach ($allCategories as $cat): ?>
-                                                                <option value="<?= $cat['id'] ?>" <?= ($p['category_id'] == $cat['id']) ? 'selected' : '' ?>>
-                                                                    <?= e($cat['name']) ?>
-                                                                </option>
-                                                            <?php endforeach; ?>
-                                                        </select>
-                                                    </div>
-                                                    <div class="col-md-6">
-                                                        <label class="form-label small fw-bold">Catalog URL Slug</label>
-                                                        <input type="text" name="slug" class="form-control font-monospace" value="<?= e($p['slug']) ?>" required>
-                                                    </div>
-                                                </div>
-
-                                                <div class="row g-3 mb-3">
-                                                    <div class="col-md-4">
-                                                        <label class="form-label small fw-bold">Leather Type</label>
-                                                        <input type="text" name="leather_type" class="form-control" value="<?= e($p['leather_type'] ?? 'Full-Grain Artisan Leather') ?>">
-                                                    </div>
-                                                    <div class="col-md-4">
-                                                        <label class="form-label small fw-bold">Hardware Finish</label>
-                                                        <input type="text" name="hardware_finish" class="form-control" value="<?= e($p['hardware_finish'] ?? 'Antique Brass') ?>">
-                                                    </div>
-                                                    <div class="col-md-4">
-                                                        <label class="form-label small fw-bold">Dimensions</label>
-                                                        <input type="text" name="dimensions" class="form-control" value="<?= e($p['dimensions'] ?? '') ?>" placeholder="e.g. 16.5 x 12.0 x 4.5 in">
-                                                    </div>
-                                                </div>
-
-                                                <div class="mb-3">
-                                                    <label class="form-label small fw-bold">Available Color Options (Comma-Separated) *</label>
-                                                    <input type="text" name="color" id="edit_color_input_<?= $p['id'] ?>" class="form-control" value="<?= e($p['color'] ?? 'Espresso Brown, Cognac Tan, Classic Black') ?>" placeholder="e.g. Espresso Brown, Cognac Tan, Classic Black">
-                                                    <small class="text-muted">Customers will see these as selectable color swatches on the product page. Photos below can be tagged with these exact color names.</small>
-                                                </div>
-
-                                                <div class="mb-3">
-                                                    <label class="form-label small fw-bold">Short Summary</label>
-                                                    <textarea name="short_description" class="form-control" rows="2"><?= e($p['short_description'] ?? '') ?></textarea>
-                                                </div>
-
-                                                <div class="mb-3">
-                                                    <label class="form-label small fw-bold">Detailed Craftsmanship Description</label>
-                                                    <textarea name="detailed_description" class="form-control" rows="3"><?= e($p['detailed_description'] ?? '') ?></textarea>
-                                                </div>
-
-                                                <!-- SECTION 2: PHOTOS & COLOR GALLERIES -->
-                                                <h6 class="text-uppercase fw-bold text-muted small border-bottom pb-2 mb-3 mt-4">2. Product Photography & Color Variations</h6>
-
-                                                <div class="mb-3 p-3 bg-light rounded border">
-                                                    <label class="form-label small fw-bold d-block">Primary Display Image</label>
-                                                    <div class="d-flex align-items-center gap-3">
-                                                        <img src="<?= asset($p['primary_image']) ?>" alt="Current Primary" class="border rounded" style="width: 64px; height: 70px; object-fit: cover;">
-                                                        <div class="flex-grow-1">
-                                                            <input type="file" name="primary_image" class="form-control form-control-sm" accept="image/*">
-                                                            <small class="text-muted">Leave empty to keep current image. Accepts JPG, PNG, WEBP.</small>
-                                                        </div>
-                                                    </div>
-                                                </div>
-
-                                                <!-- Existing Gallery Images with Color Tagging -->
-                                                <div class="mb-3">
-                                                    <label class="form-label small fw-bold d-block">Existing Gallery Photos (<?= count($p['gallery_images'] ?? []) ?> photos)</label>
-                                                    <?php if (!empty($p['gallery_images'])): ?>
-                                                        <div class="row g-2 mb-3">
-                                                            <?php foreach ($p['gallery_images'] as $gImg): ?>
-                                                                <div class="col-md-6">
-                                                                    <div class="p-2 border rounded bg-white d-flex align-items-center gap-2">
-                                                                        <img src="<?= asset($gImg['image_url']) ?>" alt="Gallery" class="border rounded" style="width: 50px; height: 50px; object-fit: cover;">
-                                                                        <div class="flex-grow-1">
-                                                                            <label class="form-label small mb-0 fw-semibold" style="font-size: 0.72rem;">Assigned Color:</label>
-                                                                            <input type="text" name="existing_image_color[<?= $gImg['id'] ?>]" class="form-control form-control-sm py-0" value="<?= e($gImg['color_name'] ?? '') ?>" placeholder="e.g. Cognac Tan">
-                                                                        </div>
-                                                                        <button type="submit" form="deleteImgForm_<?= $gImg['id'] ?>" class="btn btn-outline-danger btn-sm p-1" title="Delete Photo">
-                                                                            <i class="bi bi-trash"></i>
-                                                                        </button>
-                                                                    </div>
-                                                                </div>
-                                                            <?php endforeach; ?>
-                                                        </div>
-                                                    <?php else: ?>
-                                                        <p class="text-muted small">No extra gallery photos yet. Upload photos below and tag them with colors.</p>
-                                                    <?php endif; ?>
-                                                </div>
-
-                                                <!-- Upload More Gallery Images with Color Tagging -->
-                                                <div class="mb-3 p-3 bg-light rounded border">
-                                                    <label class="form-label small fw-bold d-block">
-                                                        <i class="bi bi-cloud-arrow-up-fill text-warning me-1"></i> Upload More Color & Angle Photos
-                                                    </label>
-                                                    <input type="file" name="gallery_images[]" multiple class="form-control form-control-sm mb-2" accept="image/*" onchange="renderUploadSlots(this, 'editSlots_<?= $p['id'] ?>', 'edit_color_input_<?= $p['id'] ?>')">
-                                                    <small class="text-muted d-block mb-2">Select one or multiple images. You can assign each image to a specific color so it switches when that color is clicked on the website.</small>
-                                                    <div id="editSlots_<?= $p['id'] ?>" class="mt-2"></div>
-                                                </div>
-
-                                                <!-- SECTION 3: REGIONAL PRICING & INVENTORY -->
-                                                <h6 class="text-uppercase fw-bold text-muted small border-bottom pb-2 mb-3 mt-4">
-                                                    3. <?= country_flag($currentCountry['code'], $currentCountry['name'], 20) ?> <?= e($currentCountry['name']) ?> Pricing & Inventory
-                                                </h6>
-
-                                                <div class="row g-3 mb-3">
-                                                    <div class="col-md-6">
-                                                        <label class="form-label small fw-bold">Original Price (<?= e($currentCountry['currency_code']) ?>) *</label>
-                                                        <div class="input-group">
-                                                            <span class="input-group-text"><?= e($currentCountry['currency_symbol']) ?></span>
-                                                            <input type="number" step="0.01" name="original_price" class="form-control" value="<?= e($p['original_price']) ?>" required>
-                                                        </div>
-                                                    </div>
-                                                    <div class="col-md-6">
-                                                        <label class="form-label small fw-bold">Discount Price (<?= e($currentCountry['currency_code']) ?>)</label>
-                                                        <div class="input-group">
-                                                            <span class="input-group-text"><?= e($currentCountry['currency_symbol']) ?></span>
-                                                            <input type="number" step="0.01" name="discount_price" class="form-control" value="<?= e($p['discount_price'] ?? '') ?>" placeholder="Leave blank if none">
-                                                        </div>
-                                                    </div>
-                                                </div>
-
-                                                <div class="row g-3 mb-3">
-                                                    <div class="col-md-6">
-                                                        <label class="form-label small fw-bold">Discount Start Date</label>
-                                                        <input type="date" name="discount_start_date" class="form-control" value="<?= e($p['discount_start_date'] ?? '') ?>">
-                                                    </div>
-                                                    <div class="col-md-6">
-                                                        <label class="form-label small fw-bold">Discount End Date</label>
-                                                        <input type="date" name="discount_end_date" class="form-control" value="<?= e($p['discount_end_date'] ?? '') ?>">
-                                                    </div>
-                                                </div>
-
-                                                <div class="row g-3 mb-3">
-                                                    <div class="col-md-6">
-                                                        <label class="form-label small fw-bold">Available Stock Quantity *</label>
-                                                        <input type="number" name="stock_quantity" class="form-control" value="<?= (int)($p['stock_quantity'] ?? 0) ?>" required>
-                                                    </div>
-                                                    <div class="col-md-6">
-                                                        <label class="form-label small fw-bold">Low Stock Warning Threshold</label>
-                                                        <input type="number" name="low_stock_threshold" class="form-control" value="<?= (int)($p['low_stock_threshold'] ?? 5) ?>">
-                                                    </div>
-                                                </div>
-
-                                                <!-- SECTION 4: VISIBILITY & BADGES -->
-                                                <h6 class="text-uppercase fw-bold text-muted small border-bottom pb-2 mb-3 mt-4">4. Publishing & Status</h6>
-
-                                                <div class="row g-3 mb-3">
-                                                    <div class="col-md-6">
-                                                        <label class="form-label small fw-bold">Catalog Status</label>
-                                                        <select name="status" class="form-select">
-                                                            <option value="published" <?= ($p['status'] === 'published') ? 'selected' : '' ?>>Published (Live)</option>
-                                                            <option value="draft" <?= ($p['status'] === 'draft') ? 'selected' : '' ?>>Draft (Internal)</option>
-                                                            <option value="archived" <?= ($p['status'] === 'archived') ? 'selected' : '' ?>>Archived</option>
-                                                        </select>
-                                                    </div>
-                                                    <div class="col-md-6">
-                                                        <label class="form-label small fw-bold">Market Availability</label>
-                                                        <div class="form-check form-switch mt-2">
-                                                            <input class="form-check-input" type="checkbox" name="is_available" value="1" id="avail_<?= $p['id'] ?>" <?= $p['is_available'] ? 'checked' : '' ?>>
-                                                            <label class="form-check-label small" for="avail_<?= $p['id'] ?>">Available to order in <?= e($currentCountry['name']) ?></label>
-                                                        </div>
-                                                    </div>
-                                                </div>
-
-                                                <div class="border rounded-3 p-3 bg-light mb-3">
-                                                    <div class="d-flex align-items-center justify-content-between mb-2 pb-2 border-bottom">
-                                                        <div>
-                                                            <strong class="text-dark d-block small"><span class="text-warning">★</span> Homepage "Best Selling Pieces" Section</strong>
-                                                            <small class="text-muted">Show this product in the Bestseller collection on the homepage</small>
-                                                        </div>
-                                                        <div class="form-check form-switch fs-5">
-                                                            <input class="form-check-input cursor-pointer" type="checkbox" name="is_bestseller" value="1" id="best_<?= $p['id'] ?>" <?= $p['is_bestseller'] ? 'checked' : '' ?>>
-                                                        </div>
-                                                    </div>
-                                                    <div class="d-flex flex-wrap gap-3">
-                                                        <div class="form-check">
-                                                            <input class="form-check-input" type="checkbox" name="is_featured" value="1" id="feat_<?= $p['id'] ?>" <?= $p['is_featured'] ? 'checked' : '' ?>>
-                                                            <label class="form-check-label small" for="feat_<?= $p['id'] ?>">Featured in Spotlight</label>
-                                                        </div>
-                                                        <div class="form-check">
-                                                            <input class="form-check-input" type="checkbox" name="is_new_arrival" value="1" id="new_<?= $p['id'] ?>" <?= $p['is_new_arrival'] ? 'checked' : '' ?>>
-                                                            <label class="form-check-label small" for="new_<?= $p['id'] ?>">New Arrival</label>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <div class="modal-footer bg-light">
-                                                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                                                <button type="submit" class="btn btn-buller-gold">
-                                                    <i class="bi bi-check-lg me-1"></i> Save Changes
-                                                </button>
-                                            </div>
-                                        </form>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Modal: Delete Confirmation for Regional Product -->
-                            <div class="modal fade" id="deleteRegionalProdModal_<?= $p['id'] ?>" tabindex="-1" aria-hidden="true">
-                                <div class="modal-dialog modal-dialog-centered">
-                                    <div class="modal-content border-0 shadow-lg">
-                                        <div class="modal-header bg-danger text-white">
-                                            <h5 class="modal-title font-serif"><i class="bi bi-exclamation-triangle-fill me-2"></i> Confirm Product Deletion</h5>
-                                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                                        </div>
-                                        <div class="modal-body p-4 text-start">
-                                            <p class="mb-2">Are you sure you want to permanently delete this master garment from the catalog?</p>
-                                            <div class="p-3 border rounded bg-light mb-3">
-                                                <strong class="d-block text-dark"><?= e($p['title']) ?></strong>
-                                                <small class="text-muted font-monospace">SKU: <?= e($p['sku']) ?></small>
-                                            </div>
-                                            <div class="alert alert-warning small mb-0">
-                                                <i class="bi bi-info-circle me-1"></i> This action cannot be undone. All regional pricing, gallery photos, and customer wishlist associations for this product will be permanently purged.
-                                            </div>
-                                        </div>
-                                        <div class="modal-footer bg-light">
-                                            <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-                                            <form action="<?= url('admin/products/delete') ?>" method="POST" class="d-inline">
-                                                <input type="hidden" name="csrf_token" value="<?= Auth::csrfToken() ?>">
-                                                <input type="hidden" name="product_id" value="<?= $p['id'] ?>">
-                                                <input type="hidden" name="country_id" value="<?= $currentCountry['id'] ?>">
-                                                <input type="hidden" name="redirect_route" value="admin/products?country_id=<?= $currentCountry['id'] ?>">
-                                                <button type="submit" class="btn btn-danger btn-sm">
-                                                    <i class="bi bi-trash me-1"></i> Permanently Delete Product
-                                                </button>
-                                            </form>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Hidden forms for deleting individual gallery images -->
-                            <?php if (!empty($p['gallery_images'])): ?>
-                                <?php foreach ($p['gallery_images'] as $gImg): ?>
-                                    <form id="deleteImgForm_<?= $gImg['id'] ?>" action="<?= url('admin/products/delete-image') ?>" method="POST" class="d-none" onsubmit="return confirm('Delete this gallery photo?');">
-                                        <input type="hidden" name="csrf_token" value="<?= Auth::csrfToken() ?>">
-                                        <input type="hidden" name="image_id" value="<?= $gImg['id'] ?>">
-                                        <input type="hidden" name="product_id" value="<?= $p['id'] ?>">
-                                        <input type="hidden" name="country_id" value="<?= $currentCountry['id'] ?>">
-                                        <input type="hidden" name="redirect_route" value="admin/products?country_id=<?= $currentCountry['id'] ?>">
-                                    </form>
-                                <?php endforeach; ?>
-                            <?php endif; ?>
-
                         <?php endforeach; ?>
                     <?php endif; ?>
                 </tbody>
@@ -406,6 +152,44 @@ require __DIR__ . '/../layouts/admin_header.php';
         </div>
     </div>
 </div>
+
+<!-- Delete Confirmation Modals (Placed outside <table> for valid HTML) -->
+<?php if (!empty($products)): ?>
+    <?php foreach ($products as $p): ?>
+        <div class="modal fade" id="deleteRegionalProdModal_<?= $p['id'] ?>" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content border-0 shadow-lg">
+                    <div class="modal-header bg-danger text-white">
+                        <h5 class="modal-title font-serif"><i class="bi bi-exclamation-triangle-fill me-2"></i> Confirm Product Deletion</h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body p-4 text-start">
+                        <p class="mb-2">Are you sure you want to permanently delete this master garment from the catalog?</p>
+                        <div class="p-3 border rounded bg-light mb-3">
+                            <strong class="d-block text-dark"><?= e($p['title']) ?></strong>
+                            <small class="text-muted font-monospace">SKU: <?= e($p['sku']) ?></small>
+                        </div>
+                        <div class="alert alert-warning small mb-0">
+                            <i class="bi bi-info-circle me-1"></i> This action cannot be undone. All regional pricing, gallery photos, and customer wishlist associations for this product will be permanently purged.
+                        </div>
+                    </div>
+                    <div class="modal-footer bg-light">
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                        <form action="<?= url('admin/products/delete') ?>" method="POST" class="d-inline" onsubmit="const b=this.querySelector('button[type=submit]'); if(b){b.disabled=true; b.innerHTML='Deleting...';}">
+                            <input type="hidden" name="csrf_token" value="<?= Auth::csrfToken() ?>">
+                            <input type="hidden" name="product_id" value="<?= $p['id'] ?>">
+                            <input type="hidden" name="country_id" value="<?= $currentCountry['id'] ?>">
+                            <input type="hidden" name="redirect_route" value="admin/products?country_id=<?= $currentCountry['id'] ?>">
+                            <button type="submit" class="btn btn-danger btn-sm">
+                                <i class="bi bi-trash me-1"></i> Permanently Delete Product
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    <?php endforeach; ?>
+<?php endif; ?>
 
 <!-- ============================================================== -->
 <!-- ADD NEW PRODUCT MODAL (COMPLETE WITH COLOR PHOTOS ATTACHMENT) -->
@@ -586,6 +370,25 @@ require __DIR__ . '/../layouts/admin_header.php';
 </div>
 
 <script>
+function filterRegionalCatalog() {
+    const q = (document.getElementById('regionalCatalogSearch')?.value || '').toLowerCase().trim();
+    const status = document.getElementById('regionalCatalogStatusFilter')?.value || '';
+    const rows = document.querySelectorAll('.regional-catalog-row');
+    let visible = 0;
+    rows.forEach(row => {
+        const matchQ = !q || (row.dataset.search || '').includes(q);
+        const matchS = !status || (row.dataset.status || '') === status;
+        if (matchQ && matchS) {
+            row.style.display = '';
+            visible++;
+        } else {
+            row.style.display = 'none';
+        }
+    });
+    const cntEl = document.getElementById('regionalCatalogCount');
+    if (cntEl) cntEl.textContent = visible;
+}
+
 // Dynamic Photo Color Tagging UI
 function renderUploadSlots(input, containerId, colorInputId) {
     const container = document.getElementById(containerId);
