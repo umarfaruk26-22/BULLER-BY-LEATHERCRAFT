@@ -54,7 +54,20 @@ $currentUser = Auth::user();
     <script>
         window.BULLER_CONFIG = {
             baseUrl: '<?= rtrim(BASE_URL, '/') ?>',
-            activeCountry: <?= json_encode($activeCountry) ?>,
+            activeCountry: <?= json_encode([
+                'id' => (int)($activeCountry['id'] ?? 1),
+                'code' => $activeCountry['code'] ?? 'US',
+                'name' => $activeCountry['name'] ?? 'United States',
+                'currency_code' => $activeCountry['currency_code'] ?? 'USD',
+                'currency_symbol' => $activeCountry['currency_symbol'] ?? '$',
+                'tax_name' => $activeCountry['tax_name'] ?? 'Tax',
+                'tax_rate_percent' => (float)($activeCountry['tax_rate_percent'] ?? 0),
+                'flat_shipping_rate' => (float)($activeCountry['flat_shipping_rate'] ?? 0),
+                'free_shipping_threshold' => (float)($activeCountry['free_shipping_threshold'] ?? 0),
+                'return_window_days' => (int)($activeCountry['return_window_days'] ?? 30),
+                'phone_code' => $activeCountry['phone_code'] ?? '+1',
+                'flag_icon' => $activeCountry['flag_icon'] ?? 'us',
+            ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>,
             csrfToken: '<?= Auth::csrfToken() ?>'
         };
     </script>

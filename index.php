@@ -262,19 +262,44 @@ switch ($route) {
 
     case 'coupon/apply':
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            if (!Auth::verifyCsrfToken($_POST['csrf_token'] ?? '')) {
+                flash('coupon_error', 'Invalid security token. Please refresh and try again.');
+                redirect('checkout');
+            }
             $code = strtoupper(trim($_POST['coupon_code'] ?? ''));
             $countryId = (int)$activeCountry['id'];
 
-            $cpnStmt = $db->prepare("SELECT * FROM coupons WHERE code = ? AND status = 'active' AND (country_id IS NULL OR country_id = ?) LIMIT 1");
+            $cpnStmt = $db->prepare("SELECT * FROM coupons 
+                                     WHERE code = ? AND status = 'active' 
+                                       AND (country_id IS NULL OR country_id = ?) 
+                                       AND (valid_from IS NULL OR valid_from <= CURDATE()) 
+                                       AND (valid_until IS NULL OR valid_until >= CURDATE()) 
+                                       AND (usage_limit = 0 OR times_used < usage_limit) 
+                                     LIMIT 1");
             $cpnStmt->execute([$code, $countryId]);
             $coupon = $cpnStmt->fetch();
 
             if ($coupon) {
+                $summaryCheck = Cart::getSummary();
+                if ($summaryCheck['subtotal'] < (float)$coupon['min_spend']) {
+                    unset($_SESSION['applied_coupon']);
+                    flash('coupon_error', "Minimum spend of " . MarketContext::formatPrice((float)$coupon['min_spend']) . " is required for code '" . e($code) . "'.");
+                    redirect('checkout');
+                }
+                if (Auth::isLoggedIn() && Auth::id()) {
+                    $uUsed = $db->prepare("SELECT id FROM coupon_usages WHERE coupon_id = ? AND (user_id = ? OR customer_email = ?) LIMIT 1");
+                    $uUsed->execute([(int)$coupon['id'], Auth::id(), strtolower(Auth::user()['email'] ?? '')]);
+                    if ($uUsed->fetch()) {
+                        unset($_SESSION['applied_coupon']);
+                        flash('coupon_error', "Coupon code '" . e($code) . "' has already been redeemed on your account.");
+                        redirect('checkout');
+                    }
+                }
                 $_SESSION['applied_coupon'] = $coupon;
-                flash('coupon_success', "Coupon code '$code' applied successfully!");
+                flash('coupon_success', "Coupon code '" . e($code) . "' applied successfully!");
             } else {
                 unset($_SESSION['applied_coupon']);
-                flash('coupon_error', "The coupon code '$code' is invalid or not eligible for your selected country.");
+                flash('coupon_error', "The coupon code '" . e($code) . "' is invalid, expired, or has reached its redemption limit.");
             }
             redirect('checkout');
         }
@@ -283,7 +308,8 @@ switch ($route) {
     case 'order/process':
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!Auth::verifyCsrfToken($_POST['csrf_token'] ?? '')) {
-                die("Invalid security token.");
+                flash('checkout_error', 'Session security token expired. Please submit your order again.');
+                redirect('checkout');
             }
 
             $summary = Cart::getSummary();
@@ -292,11 +318,20 @@ switch ($route) {
             }
 
             $countryId = (int)$activeCountry['id'];
-            $orderNumber = 'BL-' . $activeCountry['code'] . '-' . date('Ymd') . '-' . strtoupper(substr(uniqid(), -4));
-            $customerName = trim($_POST['customer_name'] ?? 'Guest');
-            $customerEmail = trim($_POST['customer_email'] ?? 'guest@bullerleather.com');
+            $orderNumber = 'BL-' . $activeCountry['code'] . '-' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(3)));
+            $customerName = trim($_POST['customer_name'] ?? '');
+            $customerEmail = strtolower(trim($_POST['customer_email'] ?? ''));
             $customerPhone = trim($_POST['customer_phone'] ?? '');
             $paymentMethod = $_POST['payment_method'] ?? 'stripe';
+
+            if (empty($customerName) || !filter_var($customerEmail, FILTER_VALIDATE_EMAIL)) {
+                flash('checkout_error', 'Please enter a valid full name and email address.');
+                redirect('checkout');
+            }
+            if (!in_array($paymentMethod, ['razorpay', 'stripe', 'cod'], true)) {
+                flash('checkout_error', 'Invalid payment method selected.');
+                redirect('checkout');
+            }
 
             $shippingAddress = [
                 'recipient' => $customerName,
@@ -310,67 +345,139 @@ switch ($route) {
                 'country_code' => $activeCountry['code']
             ];
 
-            // Insert Order
-            $orderStmt = $db->prepare("INSERT INTO orders (order_number, customer_id, country_id, customer_name, customer_email, customer_phone, shipping_address_json, currency_code, currency_symbol, subtotal, tax_amount, shipping_amount, discount_amount, coupon_code, grand_total, payment_status, order_status, shipping_carrier, customer_notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-            
             $customerId = Auth::id();
-            $orderStatus = 'processing';
-            $paymentStatus = ($paymentMethod === 'cod') ? 'pending' : 'paid';
             $carrier = ($activeCountry['code'] === 'IN') ? 'Blue Dart Express' : 'DHL Express Worldwide';
 
-            $orderStmt->execute([
-                $orderNumber,
-                $customerId,
-                $countryId,
-                $customerName,
-                $customerEmail,
-                $customerPhone,
-                json_encode($shippingAddress),
-                $activeCountry['currency_code'],
-                $activeCountry['currency_symbol'],
-                $summary['subtotal'],
-                $summary['tax_amount'],
-                $summary['shipping_amount'],
-                $summary['discount_amount'],
-                $summary['coupon']['code'] ?? null,
-                $summary['grand_total'],
-                $paymentStatus,
-                $orderStatus,
-                $carrier,
-                trim($_POST['customer_notes'] ?? '')
-            ]);
+            try {
+                $db->beginTransaction();
 
-            $orderId = (int)$db->lastInsertId();
+                // 1. Lock and recompute authoritative pricing & stock inside transaction
+                $lockPcp = $db->prepare("SELECT p.id, p.title, p.sku, p.primary_image, pcp.original_price, pcp.discount_price, pcp.discount_start_date, pcp.discount_end_date, pcp.stock_quantity, pcp.is_available
+                                         FROM products p
+                                         JOIN product_country_pricing pcp ON p.id = pcp.product_id
+                                         WHERE p.id = ? AND pcp.country_id = ? AND p.status = 'published' FOR UPDATE");
+                $decStmt = $db->prepare("UPDATE product_country_pricing SET stock_quantity = stock_quantity - ? WHERE product_id = ? AND country_id = ? AND stock_quantity >= ?");
 
-            // Insert Order Items & Decrement Inventory
-            $itemStmt = $db->prepare("INSERT INTO order_items (order_id, product_id, sku, product_title, product_image, unit_price, quantity, total_price) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
-            $decStmt = $db->prepare("UPDATE product_country_pricing SET stock_quantity = GREATEST(0, stock_quantity - ?) WHERE product_id = ? AND country_id = ?");
+                $verifiedItems = [];
+                $subtotal = 0.0;
+                foreach ($summary['items'] as $it) {
+                    $qty = (int)$it['quantity'];
+                    if ($qty < 1 || $qty > 100) {
+                        throw new \RuntimeException('Invalid item quantity.');
+                    }
+                    $lockPcp->execute([(int)$it['product_id'], $countryId]);
+                    $row = $lockPcp->fetch();
+                    if (!$row || !$row['is_available'] || (int)$row['stock_quantity'] < $qty) {
+                        throw new \RuntimeException("Insufficient stock for '" . ($it['title'] ?? 'selected item') . "'.");
+                    }
+                    $eval = MarketContext::evaluatePricing(
+                        (float)$row['original_price'],
+                        $row['discount_price'] ? (float)$row['discount_price'] : null,
+                        $row['discount_start_date'],
+                        $row['discount_end_date']
+                    );
+                    $lineTotal = $eval['final_price'] * $qty;
+                    $subtotal += $lineTotal;
+                    $verifiedItems[] = [
+                        'product_id' => (int)$row['id'],
+                        'sku' => $row['sku'],
+                        'title' => $row['title'],
+                        'primary_image' => $row['primary_image'],
+                        'unit_price' => $eval['final_price'],
+                        'quantity' => $qty,
+                        'total_price' => $lineTotal,
+                    ];
+                }
 
-            foreach ($summary['items'] as $it) {
-                $itemStmt->execute([
+                // 2. Lock and validate single-use coupon atomically if applied
+                $discountAmount = 0.0;
+                $couponCodeUsed = null;
+                $couponIdUsed = null;
+                if (!empty($summary['coupon']['id'])) {
+                    $cLock = $db->prepare("SELECT * FROM coupons WHERE id = ? AND status = 'active'
+                                           AND (country_id IS NULL OR country_id = ?)
+                                           AND (valid_from IS NULL OR valid_from <= CURDATE())
+                                           AND (valid_until IS NULL OR valid_until >= CURDATE())
+                                           AND (usage_limit = 0 OR times_used < usage_limit)
+                                           FOR UPDATE");
+                    $cLock->execute([(int)$summary['coupon']['id'], $countryId]);
+                    $lockedCpn = $cLock->fetch();
+                    if (!$lockedCpn || $subtotal < (float)$lockedCpn['min_spend']) {
+                        throw new \RuntimeException('Applied coupon is no longer valid or minimum spend not met.');
+                    }
+                    $chkUsed = $db->prepare("SELECT id FROM coupon_usages WHERE coupon_id = ? AND (customer_email = ? OR (? IS NOT NULL AND user_id = ?)) LIMIT 1");
+                    $chkUsed->execute([(int)$lockedCpn['id'], $customerEmail, $customerId, $customerId]);
+                    if ($chkUsed->fetch()) {
+                        unset($_SESSION['applied_coupon']);
+                        throw new \RuntimeException('This coupon has already been used by this customer.');
+                    }
+                    $couponIdUsed = (int)$lockedCpn['id'];
+                    $couponCodeUsed = $lockedCpn['code'];
+                    $discountAmount = ($lockedCpn['discount_type'] === 'percentage')
+                        ? ($subtotal * (float)$lockedCpn['discount_value']) / 100
+                        : (float)$lockedCpn['discount_value'];
+                    if ($discountAmount > $subtotal) $discountAmount = $subtotal;
+                }
+
+                $taxableAmount = max(0.0, $subtotal - $discountAmount);
+                $taxAmount = ($taxableAmount * (float)$activeCountry['tax_rate_percent']) / 100;
+                $freeThreshold = (float)$activeCountry['free_shipping_threshold'];
+                $shippingAmount = ($subtotal >= $freeThreshold && $freeThreshold > 0) ? 0.0 : (float)$activeCountry['flat_shipping_rate'];
+                $grandTotal = $taxableAmount + $taxAmount + $shippingAmount;
+
+                // Never mark online payments 'paid' without verified provider callback/webhook
+                $orderStatus = 'placed';
+                $paymentStatus = 'pending';
+
+                $orderStmt = $db->prepare("INSERT INTO orders (order_number, customer_id, country_id, customer_name, customer_email, customer_phone, shipping_address_json, currency_code, currency_symbol, subtotal, tax_amount, shipping_amount, discount_amount, coupon_code, grand_total, payment_status, order_status, shipping_carrier, customer_notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+                $orderStmt->execute([
+                    $orderNumber, $customerId, $countryId, $customerName, $customerEmail, $customerPhone,
+                    json_encode($shippingAddress), $activeCountry['currency_code'], $activeCountry['currency_symbol'],
+                    $subtotal, $taxAmount, $shippingAmount, $discountAmount, $couponCodeUsed, $grandTotal,
+                    $paymentStatus, $orderStatus, $carrier, trim($_POST['customer_notes'] ?? '')
+                ]);
+                $orderId = (int)$db->lastInsertId();
+
+                $itemStmt = $db->prepare("INSERT INTO order_items (order_id, product_id, sku, product_title, product_image, unit_price, quantity, total_price) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+                foreach ($verifiedItems as $it) {
+                    $itemStmt->execute([$orderId, $it['product_id'], $it['sku'], $it['title'], $it['primary_image'], $it['unit_price'], $it['quantity'], $it['total_price']]);
+                    $decStmt->execute([$it['quantity'], $it['product_id'], $countryId, $it['quantity']]);
+                    if ($decStmt->rowCount() === 0) {
+                        throw new \RuntimeException("Stock race condition detected for '{$it['title']}'.");
+                    }
+                }
+
+                if ($couponIdUsed !== null) {
+                    $upCpn = $db->prepare("UPDATE coupons SET times_used = times_used + 1 WHERE id = ? AND (usage_limit = 0 OR times_used < usage_limit)");
+                    $upCpn->execute([$couponIdUsed]);
+                    if ($upCpn->rowCount() === 0) {
+                        throw new \RuntimeException('Coupon usage limit reached.');
+                    }
+                    $db->prepare("INSERT INTO coupon_usages (coupon_id, order_id, user_id, customer_email) VALUES (?, ?, ?, ?)")
+                       ->execute([$couponIdUsed, $orderId, $customerId, $customerEmail]);
+                }
+
+                $payStmt = $db->prepare("INSERT INTO payments (order_id, payment_method, transaction_reference, amount, currency, status) VALUES (?, ?, ?, ?, ?, 'initiated')");
+                $payStmt->execute([
                     $orderId,
-                    $it['product_id'],
-                    $it['sku'],
-                    $it['title'],
-                    $it['primary_image'],
-                    $it['unit_price'],
-                    $it['quantity'],
-                    $it['total_price']
+                    $paymentMethod,
+                    'TXN-' . strtoupper(bin2hex(random_bytes(6))),
+                    $grandTotal,
+                    $activeCountry['currency_code']
                 ]);
 
-                $decStmt->execute([$it['quantity'], $it['product_id'], $countryId]);
+                $db->commit();
+            } catch (\Throwable $orderEx) {
+                if ($db->inTransaction()) $db->rollBack();
+                flash('checkout_error', $orderEx->getMessage());
+                redirect('checkout');
             }
 
-            // Insert Payment Record
-            $payStmt = $db->prepare("INSERT INTO payments (order_id, payment_method, transaction_reference, amount, currency, status) VALUES (?, ?, ?, ?, ?, ?)");
-            $payStmt->execute([
-                $orderId,
-                $paymentMethod,
-                'TXN-' . strtoupper(bin2hex(random_bytes(6))),
-                $summary['grand_total'],
-                $activeCountry['currency_code'],
-                ($paymentStatus === 'paid') ? 'captured' : 'initiated'
-            ]);
+            // Track order ownership in current browser session for guest confirmation receipt
+            if (!isset($_SESSION['recent_order_ids']) || !is_array($_SESSION['recent_order_ids'])) {
+                $_SESSION['recent_order_ids'] = [];
+            }
+            $_SESSION['recent_order_ids'][] = $orderId;
 
             // Clear Cart
             Cart::clear();
@@ -387,6 +494,37 @@ switch ($route) {
         }
         break;
 
+    case 'payment/verify':
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $payloadRaw = file_get_contents('php://input');
+            $input = json_decode($payloadRaw, true) ?? $_POST;
+            $orderId = (int)($input['order_id'] ?? 0);
+            $gatewayOrderId = (string)($input['razorpay_order_id'] ?? $input['gateway_order_id'] ?? '');
+            $gatewayPaymentId = (string)($input['razorpay_payment_id'] ?? $input['gateway_payment_id'] ?? '');
+            $signature = (string)($input['razorpay_signature'] ?? $input['signature'] ?? '');
+
+            $secret = get_system_setting('razorpay_key_secret', '') ?? '';
+            if (empty($secret) || empty($gatewayOrderId) || empty($gatewayPaymentId) || empty($signature) || $orderId <= 0) {
+                json_response(['success' => false, 'message' => 'Missing payment verification parameters.'], 400);
+            }
+
+            $expectedSig = hash_hmac('sha256', $gatewayOrderId . '|' . $gatewayPaymentId, $secret);
+            if (!hash_equals($expectedSig, $signature)) {
+                AuditLogger::log(Auth::id(), 'payment_signature_failed', 'orders', $orderId, ['gateway_payment_id' => $gatewayPaymentId]);
+                json_response(['success' => false, 'message' => 'Invalid payment signature.'], 400);
+            }
+
+            $db->beginTransaction();
+            $db->prepare("UPDATE orders SET payment_status = 'paid', order_status = 'processing' WHERE id = ? AND payment_status = 'pending'")->execute([$orderId]);
+            $db->prepare("UPDATE payments SET status = 'captured', gateway_order_id = ?, gateway_payment_id = ?, gateway_signature = ? WHERE order_id = ?")
+               ->execute([$gatewayOrderId, $gatewayPaymentId, $signature, $orderId]);
+            $db->commit();
+
+            AuditLogger::log(Auth::id(), 'payment_verified', 'orders', $orderId, ['gateway_payment_id' => $gatewayPaymentId]);
+            json_response(['success' => true, 'message' => 'Payment signature verified and order confirmed.']);
+        }
+        break;
+
     case 'order/confirmation':
         $orderId = (int)($_GET['id'] ?? 0);
         $ordStmt = $db->prepare("SELECT o.*, c.name as country_name FROM orders o JOIN countries c ON o.country_id = c.id WHERE o.id = ?");
@@ -395,6 +533,19 @@ switch ($route) {
 
         if (!$order) {
             redirect('shop');
+        }
+
+        // Strict IDOR protection: only order owner, guest session who created it, or authorized admin
+        $recentIds = $_SESSION['recent_order_ids'] ?? [];
+        $isOwner = Auth::isSuperAdmin()
+            || (Auth::isCountryAdmin() && Auth::hasCountryAccess((int)$order['country_id']))
+            || (Auth::isLoggedIn() && !empty($order['customer_id']) && (int)$order['customer_id'] === Auth::id())
+            || in_array($orderId, $recentIds, true);
+
+        if (!$isOwner) {
+            http_response_code(403);
+            require __DIR__ . '/app/views/errors/403.php';
+            exit;
         }
 
         $itemsStmt = $db->prepare("SELECT * FROM order_items WHERE order_id = ?");
@@ -447,6 +598,11 @@ switch ($route) {
             $email = trim($_POST['email'] ?? '');
             $password = $_POST['password'] ?? '';
 
+            if (Auth::isLoginRateLimited($email)) {
+                flash('login_error', 'Too many failed login attempts. Please wait 15 minutes before trying again.');
+                redirect('login');
+            }
+
             if (Auth::attempt($email, $password)) {
                 // Remove admin login from user side: admins must authenticate via /admin
                 if (Auth::isSuperAdmin() || Auth::isCountryAdmin()) {
@@ -456,7 +612,10 @@ switch ($route) {
                 }
                 redirect('customer/dashboard');
             } else {
-                flash('login_error', 'Invalid email credentials or unauthorized account status.');
+                $errMsg = Auth::isLoginRateLimited($email)
+                    ? 'Too many failed login attempts. Account sign-in temporarily locked for 15 minutes.'
+                    : 'Invalid email credentials or unauthorized account status.';
+                flash('login_error', $errMsg);
                 redirect('login');
             }
         }
@@ -567,6 +726,11 @@ switch ($route) {
             $email = trim($_POST['email'] ?? '');
             $password = $_POST['password'] ?? '';
 
+            if (Auth::isLoginRateLimited($email)) {
+                flash('admin_login_error', 'Too many failed login attempts. Please wait 15 minutes before trying again.');
+                redirect('admin');
+            }
+
             if (Auth::attempt($email, $password)) {
                 $user = Auth::user();
                 if ($user && $user['role'] === 'super_admin') {
@@ -580,7 +744,10 @@ switch ($route) {
                 flash('admin_login_error', 'Access Restricted: This portal is exclusively for authorized administrators. Customers please sign in via customer portal.');
                 redirect('admin');
             } else {
-                flash('admin_login_error', 'Invalid administrator credentials or unauthorized account status.');
+                $errMsg = Auth::isLoginRateLimited($email)
+                    ? 'Too many failed login attempts. Account sign-in temporarily locked for 15 minutes.'
+                    : 'Invalid administrator credentials or unauthorized account status.';
+                flash('admin_login_error', $errMsg);
                 redirect('admin');
             }
         }
@@ -987,13 +1154,26 @@ switch ($route) {
                 $upStmt->execute(['custom_social_channels', json_encode($customChannels, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)]);
             }
 
-            foreach ($_POST as $k => $v) {
-                if ($k === 'csrf_token' || $k === 'has_custom_social_section') continue;
-                if (in_array($k, ['custom_social_title', 'custom_social_icon', 'custom_social_url'])) continue;
-                if (is_array($v)) continue;
-                $upStmt->execute([$k, trim((string)$v)]);
+            $allowedSettingKeys = [
+                'site_name', 'site_tagline', 'default_country_code', 'order_prefix', 'free_shipping_notice',
+                'contact_email', 'contact_phone', 'contact_whatsapp', 'contact_address',
+                'social_instagram', 'social_facebook', 'social_youtube', 'social_twitter',
+                'social_pinterest', 'social_tiktok', 'social_linkedin', 'social_whatsapp',
+                'razorpay_key_id', 'razorpay_key_secret',
+                'smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass', 'smtp_from_name'
+            ];
+            $secretKeys = ['razorpay_key_secret', 'smtp_pass'];
+            $updatedKeys = [];
+
+            foreach ($allowedSettingKeys as $k) {
+                if (!array_key_exists($k, $_POST) || is_array($_POST[$k])) continue;
+                $val = trim((string)$_POST[$k]);
+                // Keep existing secret intact if left blank in the masked form field
+                if (in_array($k, $secretKeys, true) && $val === '') continue;
+                $upStmt->execute([$k, $val]);
+                $updatedKeys[] = $k;
             }
-            AuditLogger::log(Auth::id(), 'update_settings', 'system_settings', null, ['keys' => array_keys($_POST)]);
+            AuditLogger::log(Auth::id(), 'update_settings', 'system_settings', null, ['keys' => $updatedKeys]);
             flash('admin_success', 'Global system configuration successfully updated.');
             redirect('superadmin/settings');
         }
@@ -1054,12 +1234,26 @@ switch ($route) {
         $permittedCountries = $pStmt->fetchAll();
 
         if ($route === 'admin/dashboard') {
-            // Scoped KPIs
-            $scopedRev = (float)$db->prepare("SELECT SUM(grand_total) FROM orders WHERE country_id = ? AND payment_status = 'paid'")->execute([$selectedCountryId]) ? $db->query("SELECT SUM(grand_total) FROM orders WHERE country_id = $selectedCountryId AND payment_status = 'paid'")->fetchColumn() : 0.0;
-            $scopedOrders = (int)$db->query("SELECT COUNT(*) FROM orders WHERE country_id = $selectedCountryId")->fetchColumn();
-            $pendingOrders = (int)$db->query("SELECT COUNT(*) FROM orders WHERE country_id = $selectedCountryId AND order_status IN ('placed', 'processing')")->fetchColumn();
-            $availProd = (int)$db->query("SELECT COUNT(*) FROM product_country_pricing WHERE country_id = $selectedCountryId AND is_available = 1")->fetchColumn();
-            $lowStock = (int)$db->query("SELECT COUNT(*) FROM product_country_pricing WHERE country_id = $selectedCountryId AND stock_quantity <= low_stock_threshold")->fetchColumn();
+            // Scoped KPIs (parameterized)
+            $revStmt = $db->prepare("SELECT COALESCE(SUM(grand_total), 0) FROM orders WHERE country_id = ? AND payment_status = 'paid'");
+            $revStmt->execute([$selectedCountryId]);
+            $scopedRev = (float)$revStmt->fetchColumn();
+
+            $ordStmt = $db->prepare("SELECT COUNT(*) FROM orders WHERE country_id = ?");
+            $ordStmt->execute([$selectedCountryId]);
+            $scopedOrders = (int)$ordStmt->fetchColumn();
+
+            $pendStmt = $db->prepare("SELECT COUNT(*) FROM orders WHERE country_id = ? AND order_status IN ('placed', 'processing')");
+            $pendStmt->execute([$selectedCountryId]);
+            $pendingOrders = (int)$pendStmt->fetchColumn();
+
+            $availStmt = $db->prepare("SELECT COUNT(*) FROM product_country_pricing WHERE country_id = ? AND is_available = 1");
+            $availStmt->execute([$selectedCountryId]);
+            $availProd = (int)$availStmt->fetchColumn();
+
+            $lowStmt = $db->prepare("SELECT COUNT(*) FROM product_country_pricing WHERE country_id = ? AND stock_quantity <= low_stock_threshold");
+            $lowStmt->execute([$selectedCountryId]);
+            $lowStock = (int)$lowStmt->fetchColumn();
 
             $kpis = [
                 'revenue' => $scopedRev,
@@ -1115,6 +1309,9 @@ switch ($route) {
             if (!Auth::verifyCsrfToken($_POST['csrf_token'] ?? '')) die("Security token mismatch.");
 
             $currentCountryId = (int)($_POST['country_id'] ?? 1);
+            if (!Auth::isSuperAdmin()) {
+                Auth::enforceCountryAccess($currentCountryId);
+            }
             $targetRedirect = Auth::isSuperAdmin() ? 'superadmin/products' : ('admin/products?country_id=' . $currentCountryId);
 
             $title = trim($_POST['title'] ?? '');
@@ -1342,6 +1539,9 @@ switch ($route) {
             if (!Auth::verifyCsrfToken($_POST['csrf_token'] ?? '')) die("Security token mismatch.");
             $productId = (int)($_POST['product_id'] ?? 0);
             $currentCountryId = (int)($_POST['country_id'] ?? 1);
+            if (!Auth::isSuperAdmin()) {
+                Auth::enforceCountryAccess($currentCountryId);
+            }
 
             $stmt = $db->prepare("SELECT * FROM products WHERE id = ?");
             $stmt->execute([$productId]);
@@ -1618,6 +1818,9 @@ switch ($route) {
         if (!Auth::isCountryAdmin()) redirect('admin');
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $currentCountryId = (int)($_POST['country_id'] ?? 1);
+            if (!Auth::isSuperAdmin()) {
+                Auth::enforceCountryAccess($currentCountryId);
+            }
             $defaultRedirect = Auth::isSuperAdmin() ? 'superadmin/products' : ('admin/products?country_id=' . $currentCountryId);
             $redirectTarget = !empty($_POST['redirect_route']) ? $_POST['redirect_route'] : $defaultRedirect;
 
@@ -1691,8 +1894,11 @@ switch ($route) {
             $imageId = (int)($_POST['image_id'] ?? 0);
             $productId = (int)($_POST['product_id'] ?? 0);
             $currentCountryId = (int)($_POST['country_id'] ?? 1);
+            if (!Auth::isSuperAdmin()) {
+                Auth::enforceCountryAccess($currentCountryId);
+            }
 
-            $db->prepare("DELETE FROM product_images WHERE id = ?")->execute([$imageId]);
+            $db->prepare("DELETE FROM product_images WHERE id = ? AND product_id = ?")->execute([$imageId, $productId]);
             AuditLogger::log(Auth::id(), 'delete_product_image', 'product_images', $imageId, ['product_id' => $productId]);
             flash('admin_success', 'Gallery photo removed.');
 

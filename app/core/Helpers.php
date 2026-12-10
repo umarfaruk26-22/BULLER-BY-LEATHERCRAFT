@@ -115,6 +115,9 @@ if (!function_exists('upload_image_file_with_error')) {
         if (empty($file['tmp_name']) || !file_exists($file['tmp_name'])) {
             return ['path' => null, 'error' => "Temporary upload file missing for '{$origName}'."];
         }
+        if (($file['size'] ?? 0) > 5 * 1024 * 1024) {
+            return ['path' => null, 'error' => "'{$origName}' exceeds maximum 5 MB file size limit."];
+        }
 
         $allowed = [
             'image/jpeg'  => 'jpg',
@@ -131,6 +134,9 @@ if (!function_exists('upload_image_file_with_error')) {
 
         if (!isset($allowed[$mime])) {
             return ['path' => null, 'error' => "'{$origName}' has unsupported format ({$mime}). Use JPG, PNG, WEBP, GIF, or AVIF."];
+        }
+        if ($mime !== 'image/avif' && @getimagesize($file['tmp_name']) === false) {
+            return ['path' => null, 'error' => "'{$origName}' failed image integrity verification."];
         }
 
         $ext = $allowed[$mime];

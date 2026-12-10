@@ -104,13 +104,13 @@ $currentRoute = $_GET['route'] ?? '';
         <div class="px-4 pt-3">
             <?php if (has_flash('admin_success')): ?>
                 <div class="alert alert-success alert-dismissible fade show small" role="alert">
-                    <i class="bi bi-check-circle-fill me-2"></i> <?= flash('admin_success') ?>
+                    <i class="bi bi-check-circle-fill me-2"></i> <?= e(flash('admin_success')) ?>
                     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                 </div>
             <?php endif; ?>
             <?php if (has_flash('admin_error')): ?>
                 <div class="alert alert-danger alert-dismissible fade show small" role="alert">
-                    <i class="bi bi-exclamation-triangle-fill me-2"></i> <?= flash('admin_error') ?>
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i> <?= e(flash('admin_error')) ?>
                     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                 </div>
             <?php endif; ?>

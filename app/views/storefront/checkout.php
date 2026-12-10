@@ -37,6 +37,12 @@ require __DIR__ . '/../layouts/header.php';
                 <a href="<?= url('shop') ?>" class="btn btn-buller-primary btn-sm mt-2">Browse Collections</a>
             </div>
         <?php else: ?>
+            <?php if (has_flash('checkout_error')): ?>
+                <div class="alert alert-danger alert-dismissible fade show mb-4" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i><?= e(flash('checkout_error')) ?>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            <?php endif; ?>
             <div class="row g-5">
                 <!-- Left: Delivery & Payment Details Form -->
                 <div class="col-lg-7">
@@ -185,9 +191,9 @@ require __DIR__ . '/../layouts/header.php';
                                 <button class="btn btn-buller-primary px-3" type="submit" style="font-size: 0.75rem;">Apply</button>
                             </div>
                             <?php if (has_flash('coupon_error')): ?>
-                                <small class="text-danger mt-1 d-block"><?= flash('coupon_error') ?></small>
+                                <small class="text-danger mt-1 d-block"><?= e(flash('coupon_error')) ?></small>
                             <?php elseif (has_flash('coupon_success')): ?>
-                                <small class="text-success mt-1 d-block"><?= flash('coupon_success') ?></small>
+                                <small class="text-success mt-1 d-block"><?= e(flash('coupon_success')) ?></small>
                             <?php endif; ?>
                         </form>
 

@@ -1371,7 +1371,10 @@ async function instantBuyNow(productId) {
     try {
         const res = await fetch(window.BULLER_CONFIG.baseUrl + '/api/cart.php?action=add', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-Token': (window.BULLER_CONFIG && window.BULLER_CONFIG.csrfToken) ? window.BULLER_CONFIG.csrfToken : ''
+            },
             body: JSON.stringify({ product_id: productId, quantity: qty })
         });
         const data = await res.json();
@@ -1486,7 +1489,10 @@ function renderLightboxFilmstrip(photos) {
         thumb.dataset.index = idx;
         thumb.setAttribute('role', 'tab');
         thumb.setAttribute('aria-label', 'View photo ' + (idx + 1));
-        thumb.innerHTML = `<img src="${photo.url}" alt="${photo.alt || ''}">`;
+        const imgEl = document.createElement('img');
+        imgEl.src = photo.url || '';
+        imgEl.alt = photo.alt || '';
+        thumb.appendChild(imgEl);
         thumb.onclick = (e) => {
             e.stopPropagation();
             showLightboxPhoto(idx);

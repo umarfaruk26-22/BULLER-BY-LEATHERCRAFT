@@ -13,6 +13,10 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 $input = json_decode(file_get_contents('php://input'), true) ?? $_POST;
+$csrf = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($input['csrf_token'] ?? '');
+if (!Auth::verifyCsrfToken($csrf)) {
+    json_response(['success' => false, 'message' => 'Invalid security token. Please refresh the page.'], 403);
+}
 $countryCode = $input['country_code'] ?? null;
 
 if (!$countryCode) {

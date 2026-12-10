@@ -23,14 +23,14 @@ require __DIR__ . '/../layouts/admin_header.php';
 
     <?php if (has_flash('admin_success')): ?>
         <div class="alert alert-success alert-dismissible fade show small py-2 mb-3 shadow-xs" role="alert">
-            <i class="bi bi-check-circle-fill me-1"></i> <?= flash('admin_success') ?>
+            <i class="bi bi-check-circle-fill me-1"></i> <?= e(flash('admin_success')) ?>
             <button type="button" class="btn-close py-2" data-bs-dismiss="alert"></button>
         </div>
     <?php endif; ?>
 
     <?php if (has_flash('admin_error')): ?>
         <div class="alert alert-danger alert-dismissible fade show small py-2 mb-3 shadow-xs" role="alert">
-            <i class="bi bi-exclamation-triangle-fill me-1"></i> <?= flash('admin_error') ?>
+            <i class="bi bi-exclamation-triangle-fill me-1"></i> <?= e(flash('admin_error')) ?>
             <button type="button" class="btn-close py-2" data-bs-dismiss="alert"></button>
         </div>
     <?php endif; ?>

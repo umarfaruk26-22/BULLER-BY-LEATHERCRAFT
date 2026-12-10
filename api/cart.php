@@ -3,6 +3,7 @@ require_once __DIR__ . '/../vendor/autoload.php';
 require_once __DIR__ . '/../app/config/config.php';
 require_once __DIR__ . '/../app/core/Helpers.php';
 
+use App\Core\Auth;
 use App\Core\Cart;
 use App\Core\MarketContext;
 
@@ -12,6 +13,16 @@ MarketContext::init();
 
 $action = $_GET['action'] ?? 'get';
 $input = json_decode(file_get_contents('php://input'), true) ?? $_POST;
+
+if (in_array($action, ['add', 'update', 'remove', 'clear'], true)) {
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+        json_response(['success' => false, 'message' => 'Method not allowed.'], 405);
+    }
+    $csrf = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($input['csrf_token'] ?? '');
+    if (!Auth::verifyCsrfToken($csrf)) {
+        json_response(['success' => false, 'message' => 'Invalid security token. Please refresh the page.'], 403);
+    }
+}
 
 switch ($action) {
     case 'add':

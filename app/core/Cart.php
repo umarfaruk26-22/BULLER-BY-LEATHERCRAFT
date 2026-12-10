@@ -75,7 +75,9 @@ class Cart {
     }
 
     public static function add(int $productId, int $quantity = 1): array {
-        if ($quantity < 1) $quantity = 1;
+        if ($quantity < 1 || $quantity > 100) {
+            return ['success' => false, 'message' => 'Quantity must be between 1 and 100.'];
+        }
         $country = MarketContext::getCountry();
         $countryId = (int)$country['id'];
         $db = Database::getConnection();
@@ -92,13 +94,13 @@ class Cart {
             return ['success' => false, 'message' => 'This product is not currently available for delivery in ' . $country['name'] . '.'];
         }
 
-        $stock = (int)$row['stock_quantity'];
-        $currentInCart = $_SESSION['cart'][$productId] ?? 0;
-        $newQty = $currentInCart + $quantity;
-
-        if ($newQty > $stock) {
-            return ['success' => false, 'message' => "Only $stock units in stock for your region."];
+        $stock = max(0, (int)$row['stock_quantity']);
+        $currentInCart = (int)($_SESSION['cart'][$productId] ?? 0);
+        if ($quantity > ($stock - $currentInCart) || ($currentInCart + $quantity) > 100) {
+            $maxAllowed = min(100, $stock);
+            return ['success' => false, 'message' => "Only {$maxAllowed} units available for your order."];
         }
+        $newQty = $currentInCart + $quantity;
 
         $_SESSION['cart'][$productId] = $newQty;
 
@@ -119,10 +121,15 @@ class Cart {
         $db = Database::getConnection();
         $stmt = $db->prepare("SELECT pcp.stock_quantity FROM product_country_pricing pcp WHERE pcp.product_id = ? AND pcp.country_id = ?");
         $stmt->execute([$productId, $country['id']]);
-        $stock = (int)$stmt->fetchColumn();
+        $stock = max(0, (int)$stmt->fetchColumn());
+        $cap = min(100, $stock);
 
-        if ($quantity > $stock) {
-            $quantity = $stock;
+        if ($quantity > $cap) {
+            $quantity = $cap;
+        }
+        if ($quantity <= 0) {
+            self::remove($productId);
+            return ['success' => true, 'cart_count' => self::getCount()];
         }
 
         $_SESSION['cart'][$productId] = $quantity;
@@ -150,9 +157,26 @@ class Cart {
             $subtotal += $item['total_price'];
         }
 
-        // Coupon discount logic
+        // Re-validate applied coupon against live database rules
         $discountAmount = 0.0;
-        $appliedCoupon = $_SESSION['applied_coupon'] ?? null;
+        $appliedCoupon = null;
+        if (!empty($_SESSION['applied_coupon']['id'])) {
+            $db = Database::getConnection();
+            $cStmt = $db->prepare("SELECT * FROM coupons WHERE id = ? AND status = 'active'
+                                   AND (country_id IS NULL OR country_id = ?)
+                                   AND (valid_from IS NULL OR valid_from <= CURDATE())
+                                   AND (valid_until IS NULL OR valid_until >= CURDATE())
+                                   AND (usage_limit = 0 OR times_used < usage_limit)
+                                   LIMIT 1");
+            $cStmt->execute([(int)$_SESSION['applied_coupon']['id'], (int)$country['id']]);
+            $liveCoupon = $cStmt->fetch();
+            if ($liveCoupon) {
+                $appliedCoupon = $liveCoupon;
+                $_SESSION['applied_coupon'] = $liveCoupon;
+            } else {
+                unset($_SESSION['applied_coupon']);
+            }
+        }
         if ($appliedCoupon && $subtotal >= (float)$appliedCoupon['min_spend']) {
             if ($appliedCoupon['discount_type'] === 'percentage') {
                 $discountAmount = ($subtotal * (float)$appliedCoupon['discount_value']) / 100;

@@ -25,12 +25,12 @@ require __DIR__ . '/../layouts/header.php';
 
                     <?php if (has_flash('login_error')): ?>
                         <div class="alert alert-danger small py-2 mb-3">
-                            <i class="bi bi-exclamation-triangle-fill me-1"></i> <?= flash('login_error') ?>
+                            <i class="bi bi-exclamation-triangle-fill me-1"></i> <?= e(flash('login_error')) ?>
                         </div>
                     <?php endif; ?>
                     <?php if (has_flash('login_success')): ?>
                         <div class="alert alert-success small py-2 mb-3">
-                            <i class="bi bi-check-circle-fill me-1"></i> <?= flash('login_success') ?>
+                            <i class="bi bi-check-circle-fill me-1"></i> <?= e(flash('login_success')) ?>
                         </div>
                     <?php endif; ?>
 

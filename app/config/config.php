@@ -30,14 +30,18 @@ if (isset($_SERVER['HTTP_HOST']) && strpos($_SERVER['HTTP_HOST'], 'nexalogictech
     exit;
 }
 
-// Database Credentials (XAMPP / MySQL & Live Hostinger)
+// Database Credentials (Loaded from untracked config.local.php / environment variables)
+$localConfigFile = __DIR__ . '/config.local.php';
+if (file_exists($localConfigFile)) {
+    require_once $localConfigFile;
+}
 
-define('DB_HOST', 'localhost');
-define('DB_PORT', '3306');
-define('DB_NAME', $isLive ? 'u121474497_buller' : 'buller_leather_db');
-define('DB_USER', $isLive ? 'u121474497_buller' : 'root');
-define('DB_PASS', $isLive ? 'Umarfaruk#26' : '');
-define('DB_CHARSET', 'utf8mb4');
+if (!defined('DB_HOST')) define('DB_HOST', getenv('BULLER_DB_HOST') ?: 'localhost');
+if (!defined('DB_PORT')) define('DB_PORT', getenv('BULLER_DB_PORT') ?: '3306');
+if (!defined('DB_NAME')) define('DB_NAME', getenv('BULLER_DB_NAME') ?: ($isLive ? '' : 'buller_leather_db'));
+if (!defined('DB_USER')) define('DB_USER', getenv('BULLER_DB_USER') ?: ($isLive ? '' : 'root'));
+if (!defined('DB_PASS')) define('DB_PASS', getenv('BULLER_DB_PASS') ?: '');
+if (!defined('DB_CHARSET')) define('DB_CHARSET', 'utf8mb4');
 
 // Base URL calculation (Supports Hostinger SSL & Cloudflare)
 $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')

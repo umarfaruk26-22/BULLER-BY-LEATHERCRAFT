@@ -326,7 +326,7 @@ require __DIR__ . '/../layouts/admin_header.php';
                     <div class="mb-3">
                         <label class="form-label small fw-bold text-dark mb-1">Razorpay Key Secret</label>
                         <div class="input-group">
-                            <input type="password" id="razorpaySecretInput" name="razorpay_key_secret" class="form-control font-monospace" value="<?= e($settings['razorpay_key_secret'] ?? '') ?>" placeholder="Secret Key" autocomplete="new-password">
+                            <input type="password" id="razorpaySecretInput" name="razorpay_key_secret" class="form-control font-monospace" value="" placeholder="<?= !empty($settings['razorpay_key_secret']) ? '•••••••• (Saved — enter new secret to replace)' : 'Enter Secret Key' ?>" autocomplete="new-password">
                             <button class="btn btn-outline-secondary" type="button" onclick="togglePasswordVisibility('razorpaySecretInput', this)" title="Show/Hide Secret">
                                 <i class="bi bi-eye"></i>
                             </button>
@@ -367,7 +367,7 @@ require __DIR__ . '/../layouts/admin_header.php';
                         <div class="col-md-6">
                             <label class="form-label small fw-bold text-dark mb-1">SMTP Password</label>
                             <div class="input-group">
-                                <input type="password" id="smtpPassInput" name="smtp_pass" class="form-control font-monospace" value="<?= e($settings['smtp_pass'] ?? '') ?>" placeholder="SMTP Password" autocomplete="new-password">
+                                <input type="password" id="smtpPassInput" name="smtp_pass" class="form-control font-monospace" value="" placeholder="<?= !empty($settings['smtp_pass']) ? '•••••••• (Saved — enter new password to replace)' : 'SMTP Password' ?>" autocomplete="new-password">
                                 <button class="btn btn-outline-secondary" type="button" onclick="togglePasswordVisibility('smtpPassInput', this)" title="Show/Hide Password">
                                     <i class="bi bi-eye"></i>
                                 </button>

@@ -12,6 +12,8 @@ Desktop.ini
 # Logs & Temporary files
 *.log
 error_log
+app/config/config.local.php
+.env
 
 # Local test / scratch files
 scratch/

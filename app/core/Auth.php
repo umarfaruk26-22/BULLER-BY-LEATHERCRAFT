@@ -142,11 +142,7 @@ class Auth {
             return false;
         }
 
-        if (self::hasSuperAdminSlot()) {
-            return true;
-        }
-
-        return isset($_SESSION['user_role']) && $_SESSION['user_role'] === 'super_admin';
+        return self::hasSuperAdminSlot();
     }
 
     public static function isCountryAdmin(): bool {
@@ -158,7 +154,7 @@ class Auth {
             return true;
         }
 
-        return isset($_SESSION['user_role']) && in_array($_SESSION['user_role'], ['super_admin', 'country_admin']);
+        return false;
     }
 
     public static function isCustomer(): bool {
@@ -167,15 +163,63 @@ class Auth {
     }
 
     /**
+     * Check if login attempts are currently rate-limited (5 failures within 15 minutes)
+     */
+    public static function isLoginRateLimited(string $email): bool {
+        try {
+            $db = Database::getConnection();
+            $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
+            $cleanEmail = strtolower(trim($email));
+            $stmt = $db->prepare("SELECT COUNT(*) FROM login_attempts WHERE (email = ? OR ip_address = ?) AND attempted_at > DATE_SUB(NOW(), INTERVAL 15 MINUTE)");
+            $stmt->execute([$cleanEmail, $ip]);
+            return ((int)$stmt->fetchColumn()) >= 5;
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    protected static function recordFailedLogin(string $email): void {
+        try {
+            $db = Database::getConnection();
+            $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
+            $cleanEmail = strtolower(trim($email));
+            $db->prepare("INSERT INTO login_attempts (email, ip_address) VALUES (?, ?)")->execute([$cleanEmail, $ip]);
+            // Prune stale attempts older than 24h occasionally
+            $db->exec("DELETE FROM login_attempts WHERE attempted_at < DATE_SUB(NOW(), INTERVAL 24 HOUR)");
+        } catch (\Throwable $e) {
+            // Fail open on logging errors
+        }
+    }
+
+    protected static function clearLoginAttempts(string $email): void {
+        try {
+            $db = Database::getConnection();
+            $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
+            $cleanEmail = strtolower(trim($email));
+            $db->prepare("DELETE FROM login_attempts WHERE email = ? OR ip_address = ?")->execute([$cleanEmail, $ip]);
+        } catch (\Throwable $e) {
+            // Ignore
+        }
+    }
+
+    /**
      * Authenticate user credentials and save into isolated auth slot
      */
     public static function attempt(string $email, string $password): bool {
+        if (self::isLoginRateLimited($email)) {
+            return false;
+        }
+
         $db = Database::getConnection();
         $stmt = $db->prepare("SELECT * FROM users WHERE email = ? AND status = 'active' LIMIT 1");
         $stmt->execute([trim($email)]);
         $user = $stmt->fetch();
 
         if ($user && password_verify($password, $user['password_hash'])) {
+            self::clearLoginAttempts($email);
+            if (session_status() === PHP_SESSION_ACTIVE) {
+                session_regenerate_id(true);
+            }
             // Update last login
             $update = $db->prepare("UPDATE users SET last_login_at = NOW(), last_login_ip = ? WHERE id = ?");
             $update->execute([$_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', $user['id']]);
@@ -227,6 +271,7 @@ class Auth {
             return true;
         }
 
+        self::recordFailedLogin($email);
         return false;
     }
 

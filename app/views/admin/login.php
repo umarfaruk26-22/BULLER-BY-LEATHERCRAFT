@@ -242,14 +242,14 @@ $activeCountry = MarketContext::getCountry();
         <?php if (has_flash('admin_login_error')): ?>
             <div class="alert alert-danger small py-2 px-3 mb-3 d-flex align-items-center gap-2" style="background: rgba(220, 53, 69, 0.15); border: 1px solid rgba(220, 53, 69, 0.4); color: #ff99a4; border-radius: 4px;">
                 <i class="bi bi-exclamation-triangle-fill fs-6 flex-shrink-0"></i>
-                <div style="font-size: 0.8rem;"><?= flash('admin_login_error') ?></div>
+                <div style="font-size: 0.8rem;"><?= e(flash('admin_login_error')) ?></div>
             </div>
         <?php endif; ?>
 
         <?php if (has_flash('admin_login_success')): ?>
             <div class="alert alert-success small py-2 px-3 mb-3 d-flex align-items-center gap-2" style="background: rgba(25, 135, 84, 0.15); border: 1px solid rgba(25, 135, 84, 0.4); color: #87e8a9; border-radius: 4px;">
                 <i class="bi bi-check-circle-fill fs-6 flex-shrink-0"></i>
-                <div style="font-size: 0.8rem;"><?= flash('admin_login_success') ?></div>
+                <div style="font-size: 0.8rem;"><?= e(flash('admin_login_success')) ?></div>
             </div>
         <?php endif; ?>
 

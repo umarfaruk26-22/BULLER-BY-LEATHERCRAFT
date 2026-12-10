@@ -37,6 +37,20 @@ function initNavbarScroll() {
 }
 
 // Market & Country Switcher
+function escapeHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
+function getCsrfHeaders(extra = {}) {
+    const token = (window.BULLER_CONFIG && window.BULLER_CONFIG.csrfToken) ? window.BULLER_CONFIG.csrfToken : '';
+    return Object.assign({ 'Content-Type': 'application/json', 'X-CSRF-Token': token }, extra);
+}
+
 function initMarketSwitcher() {
     const marketOptions = document.querySelectorAll('.market-card-option');
     marketOptions.forEach(option => {
@@ -47,7 +61,7 @@ function initMarketSwitcher() {
             try {
                 const res = await fetch(window.BULLER_CONFIG.baseUrl + '/api/market.php', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: getCsrfHeaders(),
                     body: JSON.stringify({ country_code: countryCode })
                 });
                 const data = await res.json();
@@ -83,7 +97,7 @@ function initCartEvents() {
         try {
             const res = await fetch(window.BULLER_CONFIG.baseUrl + '/api/cart.php?action=add', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: getCsrfHeaders(),
                 body: JSON.stringify({ product_id: productId, quantity: qty })
             });
             const data = await res.json();
@@ -129,7 +143,7 @@ async function updateCartItem(productId, quantity) {
     try {
         const res = await fetch(window.BULLER_CONFIG.baseUrl + '/api/cart.php?action=update', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: getCsrfHeaders(),
             body: JSON.stringify({ product_id: productId, quantity: quantity })
         });
         const data = await res.json();
@@ -165,27 +179,34 @@ async function refreshCartDrawer() {
 
         let html = '';
         data.items.forEach(item => {
+            const pid = parseInt(item.product_id, 10) || 0;
+            const qtyVal = parseInt(item.quantity, 10) || 1;
+            const titleSafe = escapeHtml(item.title);
+            const imgSafe = escapeHtml(item.primary_image);
+            const slugSafe = encodeURIComponent(item.slug || '');
+            const leatherSafe = escapeHtml(item.leather_type || '');
+            const totalSafe = escapeHtml(item.formatted_total);
             html += `
                 <div class="cart-item-row">
-                    <img src="${window.BULLER_CONFIG.baseUrl}/${item.primary_image}" alt="${item.title}" class="cart-item-img">
+                    <img src="${window.BULLER_CONFIG.baseUrl}/${imgSafe}" alt="${titleSafe}" class="cart-item-img">
                     <div class="flex-grow-1">
                         <div class="d-flex justify-content-between align-items-start">
                             <h6 class="mb-1" style="font-size: 0.95rem; font-family: var(--font-heading);">
-                                <a href="${window.BULLER_CONFIG.baseUrl}/product?slug=${item.slug}" class="text-dark">${item.title}</a>
+                                <a href="${window.BULLER_CONFIG.baseUrl}/product?slug=${slugSafe}" class="text-dark">${titleSafe}</a>
                             </h6>
-                            <button class="btn btn-link text-muted p-0 cart-item-remove" data-product-id="${item.product_id}">
+                            <button class="btn btn-link text-muted p-0 cart-item-remove" data-product-id="${pid}">
                                 <i class="bi bi-trash3" style="font-size: 0.85rem;"></i>
                             </button>
                         </div>
-                        <div class="text-muted" style="font-size: 0.75rem;">${item.leather_type || ''}</div>
+                        <div class="text-muted" style="font-size: 0.75rem;">${leatherSafe}</div>
                         <div class="d-flex justify-content-between align-items-center mt-2">
                             <div class="d-flex align-items-center gap-1">
-                                <button class="cart-qty-btn" data-action="dec" data-product-id="${item.product_id}" data-current-qty="${item.quantity}">-</button>
-                                <span class="px-2" style="font-size: 0.85rem; font-weight: 600;">${item.quantity}</span>
-                                <button class="cart-qty-btn" data-action="inc" data-product-id="${item.product_id}" data-current-qty="${item.quantity}">+</button>
+                                <button class="cart-qty-btn" data-action="dec" data-product-id="${pid}" data-current-qty="${qtyVal}">-</button>
+                                <span class="px-2" style="font-size: 0.85rem; font-weight: 600;">${qtyVal}</span>
+                                <button class="cart-qty-btn" data-action="inc" data-product-id="${pid}" data-current-qty="${qtyVal}">+</button>
                             </div>
                             <div class="fw-bold font-price cart-item-total" style="font-size: 0.95rem; color: var(--color-espresso-deep); font-family: var(--font-price); font-variant-numeric: tabular-nums lining-nums;">
-                                ${item.formatted_total}
+                                ${totalSafe}
                             </div>
                         </div>
                     </div>
@@ -326,7 +347,7 @@ function initWishlistEvents() {
         try {
             const res = await fetch(window.BULLER_CONFIG.baseUrl + '/api/wishlist.php', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: getCsrfHeaders(),
                 body: JSON.stringify({ product_id: productId })
             });
             const data = await res.json();
@@ -373,8 +394,8 @@ function showToast(title, message, type = 'success') {
     toastEl.innerHTML = `
         <div class="d-flex">
             <div class="toast-body py-3">
-                <strong class="d-block mb-1" style="font-family: var(--font-heading); color: #c5a880;">${title}</strong>
-                <span style="font-size: 0.88rem;">${message}</span>
+                <strong class="d-block mb-1" style="font-family: var(--font-heading); color: #c5a880;">${escapeHtml(title)}</strong>
+                <span style="font-size: 0.88rem;">${escapeHtml(message)}</span>
             </div>
             <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
         </div>

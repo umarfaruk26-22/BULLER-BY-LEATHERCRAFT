@@ -31,7 +31,7 @@ $shippingAddress = json_decode($order['shipping_address_json'], true);
                     </div>
                     <div>
                         <span class="text-muted small">Payment Status:</span>
-                        <span class="badge bg-success text-uppercase ms-1"><?= e($order['payment_status']) ?></span>
+                        <span class="badge <?= ($order['payment_status'] === 'paid') ? 'bg-success' : 'bg-warning text-dark' ?> text-uppercase ms-1"><?= e($order['payment_status']) ?></span>
                     </div>
                     <button class="btn btn-outline-dark btn-sm d-print-none" onclick="window.print();">
                         <i class="bi bi-printer me-1"></i> Print Invoice
