@@ -4,11 +4,11 @@ use App\Core\MarketContext;
 $activeCountry = MarketContext::getCountry();
 ?>
     <!-- Global Luxury Footer -->
-    <footer class="buller-footer py-5">
+    <footer class="buller-footer py-4 py-md-5">
         <div class="container">
             <div class="row g-4 mb-4 mb-md-5">
                 <!-- Brand Heritage -->
-                <div class="col-12 col-md-12 col-lg-5 mb-4 mb-lg-0">
+                <div class="col-12 col-md-12 col-lg-5 mb-1 mb-lg-0">
                     <a href="<?= url('') ?>" class="navbar-brand-logo mb-3" title="Buller Leather - Return to Storefront">
                         <img src="<?= asset('assets/images/buller-logo-gold.svg') ?>?v=<?= file_exists(dirname(__DIR__, 3) . '/assets/images/buller-logo-gold.svg') ? filemtime(dirname(__DIR__, 3) . '/assets/images/buller-logo-gold.svg') : '2.0.0' ?>" alt="Buller Leather Logo" class="brand-logo-icon">
                         <div class="brand-text-group">
@@ -16,14 +16,14 @@ $activeCountry = MarketContext::getCountry();
                             <span class="brand-sub" style="color: var(--color-gold);">By leathercraft</span>
                         </div>
                     </a>
-                    <p class="mb-4 text-light-50" style="font-size: 0.88rem; line-height: 1.7; opacity: 0.85; max-width: 460px;">
+                    <p class="mb-3 mb-md-4 text-light-50" style="font-size: 0.86rem; line-height: 1.65; opacity: 0.85; max-width: 460px;">
                         Forged with unyielding dedication to ancestral leathercraft. We source exclusively prime full-grain hides, vegetable-tanned over months in European tanneries and constructed to outlast generations.
                     </p>
                     <?php
                     $socialLinks = function_exists('get_social_links') ? get_social_links() : [];
                     if (!empty($socialLinks)):
                     ?>
-                    <div class="d-flex align-items-center flex-wrap gap-2 mb-3 mb-md-0">
+                    <div class="d-flex align-items-center flex-wrap gap-2">
                         <?php foreach ($socialLinks as $s): ?>
                             <a href="<?= e($s['url']) ?>" class="footer-social-icon" target="_blank" rel="noopener noreferrer" title="<?= e($s['title']) ?>" aria-label="<?= e($s['title']) ?>">
                                 <i class="<?= e($s['icon']) ?>"></i>
@@ -45,21 +45,21 @@ $activeCountry = MarketContext::getCountry();
                     }
                 }
                 ?>
-                <div class="col-12 col-md-8 col-lg-4">
-                    <h6 class="footer-heading">Collections</h6>
-                    <ul class="list-unstyled mb-0 footer-links-list row row-cols-2 gx-3">
+                <div class="col-12 col-md-8 col-lg-4 footer-section-divider">
+                    <h6 class="footer-heading mb-3">Collections</h6>
+                    <ul class="list-unstyled mb-0 footer-links-list footer-collections-grid">
                         <?php foreach ($footerCategories as $fCat): ?>
-                            <li class="col"><a href="<?= url('shop?category=' . urlencode($fCat['slug'])) ?>" class="footer-link"><?= e($fCat['name']) ?></a></li>
+                            <li><a href="<?= url('shop?category=' . urlencode($fCat['slug'])) ?>" class="footer-link"><?= e($fCat['name']) ?></a></li>
                         <?php endforeach; ?>
-                        <li class="col"><a href="<?= url('shop?filter=new') ?>" class="footer-link">New Arrivals</a></li>
-                        <li class="col"><a href="<?= url('shop') ?>" class="footer-link fw-semibold" style="color: var(--color-gold-bright);">View All</a></li>
+                        <li><a href="<?= url('shop?filter=new') ?>" class="footer-link">New Arrivals</a></li>
+                        <li><a href="<?= url('shop') ?>" class="footer-link fw-semibold" style="color: var(--color-gold-bright) !important;">View All &rarr;</a></li>
                     </ul>
                 </div>
 
                 <!-- Client Concierge -->
-                <div class="col-12 col-md-4 col-lg-3">
-                    <h6 class="footer-heading">Client Care</h6>
-                    <ul class="list-unstyled mb-0 footer-links-list">
+                <div class="col-12 col-md-4 col-lg-3 footer-section-divider">
+                    <h6 class="footer-heading mb-3">Client Care</h6>
+                    <ul class="list-unstyled mb-0 footer-links-list footer-care-grid">
                         <li><a href="<?= url('about') ?>" class="footer-link">About Us</a></li>
                         <li><a href="<?= url('track') ?>" class="footer-link">Track Delivery</a></li>
                         <li><a href="<?= url('customer/orders') ?>" class="footer-link">Order Invoices</a></li>

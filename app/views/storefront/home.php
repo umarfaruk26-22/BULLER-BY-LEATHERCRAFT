@@ -112,54 +112,66 @@ $activeCountry = MarketContext::getCountry();
 
 <!-- 3. SHOWROOM & WORKSHOP SERVICES -->
 <section class="py-4 py-md-5 workshop-services-section" id="services">
-    <div class="container py-2 py-md-4">
-        <div class="text-center max-w-700 mx-auto mb-4 mb-md-5">
-            <span class="text-uppercase small" style="color: var(--color-gold-bright); letter-spacing: 0.22em; font-weight: 600;">Bespoke Care &amp; Craftsmanship</span>
-            <h2 class="font-serif mt-1 text-white" style="font-size: clamp(1.65rem, 4vw, 2.35rem);">Showroom &amp; Workshop Services</h2>
-            <p class="small mb-0" style="color: rgba(255, 255, 255, 0.72);">Dedicated manufacturing, corporate branding, restoration, and leather care from our showroom and workshop.</p>
+    <div class="container py-1 py-md-4">
+        <div class="text-center max-w-700 mx-auto mb-3 mb-md-5">
+            <span class="text-uppercase small d-block mb-1" style="color: var(--color-gold-bright); letter-spacing: 0.2em; font-weight: 600; font-size: 0.7rem;">Bespoke Care &amp; Craftsmanship</span>
+            <h2 class="font-serif mt-0 mb-2 text-white" style="font-size: clamp(1.45rem, 4vw, 2.35rem); line-height: 1.2;">Showroom &amp; Workshop Services</h2>
+            <p class="small mb-0 mx-auto" style="color: rgba(255, 255, 255, 0.72); max-width: 560px; font-size: clamp(0.8rem, 2vw, 0.9rem); line-height: 1.55;">Dedicated manufacturing, corporate branding, restoration, and leather care from our showroom and workshop.</p>
         </div>
 
-        <div class="row g-3 g-md-4">
+        <div class="row g-2 g-sm-3 g-md-4">
             <div class="col-12 col-sm-6 col-lg-3">
                 <div class="workshop-service-card h-100">
-                    <div class="d-flex align-items-center justify-content-between mb-3">
+                    <div class="workshop-service-head">
                         <span class="workshop-service-icon"><i class="bi bi-scissors"></i></span>
                         <span class="workshop-service-num">01</span>
                     </div>
-                    <p class="workshop-service-text mb-0">Custom Leather Product Manufacturing</p>
+                    <div class="workshop-service-body">
+                        <p class="workshop-service-text mb-0">Custom Leather Product Manufacturing</p>
+                    </div>
+                    <span class="workshop-service-num-inline d-sm-none">01</span>
                 </div>
             </div>
             <div class="col-12 col-sm-6 col-lg-3">
                 <div class="workshop-service-card h-100">
-                    <div class="d-flex align-items-center justify-content-between mb-3">
+                    <div class="workshop-service-head">
                         <span class="workshop-service-icon"><i class="bi bi-briefcase"></i></span>
                         <span class="workshop-service-num">02</span>
                     </div>
-                    <p class="workshop-service-text mb-0">Customized corporate gifts, bulk manufacturing and company logo branding.</p>
+                    <div class="workshop-service-body">
+                        <p class="workshop-service-text mb-0">Customized corporate gifts, bulk manufacturing and company logo branding.</p>
+                    </div>
+                    <span class="workshop-service-num-inline d-sm-none">02</span>
                 </div>
             </div>
             <div class="col-12 col-sm-6 col-lg-3">
                 <div class="workshop-service-card h-100">
-                    <div class="d-flex align-items-center justify-content-between mb-3">
+                    <div class="workshop-service-head">
                         <span class="workshop-service-icon"><i class="bi bi-tools"></i></span>
                         <span class="workshop-service-num">03</span>
                     </div>
-                    <p class="workshop-service-text mb-0">Professional leather repair, cleaning and restoration services for selected leather products.</p>
+                    <div class="workshop-service-body">
+                        <p class="workshop-service-text mb-0">Professional leather repair, cleaning and restoration services for selected leather products.</p>
+                    </div>
+                    <span class="workshop-service-num-inline d-sm-none">03</span>
                 </div>
             </div>
             <div class="col-12 col-sm-6 col-lg-3">
                 <div class="workshop-service-card h-100">
-                    <div class="d-flex align-items-center justify-content-between mb-3">
+                    <div class="workshop-service-head">
                         <span class="workshop-service-icon"><i class="bi bi-stars"></i></span>
                         <span class="workshop-service-num">04</span>
                     </div>
-                    <p class="workshop-service-text mb-0">Complimentary leather conditioning and polishing service to help maintain the look and finish of your leather products.</p>
+                    <div class="workshop-service-body">
+                        <p class="workshop-service-text mb-0">Complimentary leather conditioning and polishing service to help maintain the look and finish of your leather products.</p>
+                    </div>
+                    <span class="workshop-service-num-inline d-sm-none">04</span>
                 </div>
             </div>
         </div>
 
-        <div class="text-center mt-4 mt-md-5">
-            <a href="<?= url('contact') ?>" class="btn btn-buller-outline-light">
+        <div class="text-center mt-3 mt-md-5">
+            <a href="<?= url('contact') ?>" class="btn btn-buller-outline-light px-4 py-2">
                 Visit Our Showrooms <i class="bi bi-arrow-right ms-2"></i>
             </a>
         </div>
