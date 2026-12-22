@@ -165,44 +165,37 @@ require __DIR__ . '/../layouts/header.php';
     </div>
 </section>
 
-<!-- Global Showroom Hubs -->
+<!-- Showroom Hubs (Dynamic from Active Markets) -->
+<?php
+$activeHubs = \App\Core\MarketContext::getAllActiveCountries();
+if (empty($activeHubs)) {
+    $activeHubs = [['code' => 'IN', 'name' => 'India', 'city' => 'Mumbai', 'atelier_title' => 'Flagship Showroom & Workshop']];
+}
+?>
 <section class="py-4 py-md-5" style="background-color: var(--color-ivory);">
     <div class="container py-2 py-md-4">
         <div class="text-center max-w-700 mx-auto mb-4 mb-md-5">
-            <span class="text-uppercase small fw-bold" style="color: var(--color-cognac); letter-spacing: 0.22em; font-size: 0.72rem;">International Presence</span>
-            <h2 class="font-serif fw-bold mt-2 mb-2" style="color: var(--color-espresso-deep); font-size: clamp(1.6rem, 4vw, 2.2rem);">Our Global Showroom Hubs</h2>
-            <p class="text-muted small mb-0">Serving customers across London, New York, Mumbai, and Dubai with express delivery and dedicated customer support.</p>
+            <span class="text-uppercase small fw-bold" style="color: var(--color-cognac); letter-spacing: 0.22em; font-size: 0.72rem;">Our Presence</span>
+            <h2 class="font-serif fw-bold mt-2 mb-2" style="color: var(--color-espresso-deep); font-size: clamp(1.6rem, 4vw, 2.2rem);">
+                <?= count($activeHubs) === 1 ? 'Our Flagship Showroom' : 'Our Active Showroom Hubs' ?>
+            </h2>
+            <p class="text-muted small mb-0">Serving customers with express delivery, workshop care, and dedicated customer support.</p>
         </div>
 
-        <div class="row g-2 g-sm-3 text-center">
-            <div class="col-6 col-md-3">
-                <div class="p-3 p-sm-4 bg-white border rounded-1 shadow-soft h-100">
-                    <img src="<?= asset('assets/images/flags/gb.png') ?>" alt="UK" width="32" class="mb-2 rounded shadow-sm">
-                    <h6 class="font-serif fw-bold mb-1" style="font-size: clamp(0.85rem, 2vw, 1rem);">London Mayfair</h6>
-                    <p class="small text-muted mb-0" style="font-size: 0.72rem;">Heritage Showroom & Bespoke Desk</p>
+        <div class="row g-2 g-sm-3 text-center justify-content-center">
+            <?php foreach ($activeHubs as $hub):
+                $hubCode = strtoupper($hub['code'] ?? 'IN');
+                $hubCity = !empty($hub['city']) ? $hub['city'] : $hub['name'];
+                $hubTitle = !empty($hub['atelier_title']) ? $hub['atelier_title'] : 'Showroom & Customer Support';
+            ?>
+                <div class="col-10 col-sm-6 col-md-4 col-lg-3">
+                    <div class="p-3 p-sm-4 bg-white border rounded-1 shadow-soft h-100">
+                        <div class="mb-2"><?= country_flag($hubCode, $hub['name'], 32) ?></div>
+                        <h6 class="font-serif fw-bold mb-1" style="font-size: clamp(0.9rem, 2vw, 1.02rem);"><?= e($hub['name']) ?> &bull; <?= e($hubCity) ?></h6>
+                        <p class="small text-muted mb-0" style="font-size: 0.74rem;"><?= e($hubTitle) ?></p>
+                    </div>
                 </div>
-            </div>
-            <div class="col-6 col-md-3">
-                <div class="p-3 p-sm-4 bg-white border rounded-1 shadow-soft h-100">
-                    <img src="<?= asset('assets/images/flags/us.png') ?>" alt="USA" width="32" class="mb-2 rounded shadow-sm">
-                    <h6 class="font-serif fw-bold mb-1" style="font-size: clamp(0.85rem, 2vw, 1rem);">New York SoHo</h6>
-                    <p class="small text-muted mb-0" style="font-size: 0.72rem;">Private Showroom & Client Fittings</p>
-                </div>
-            </div>
-            <div class="col-6 col-md-3">
-                <div class="p-3 p-sm-4 bg-white border rounded-1 shadow-soft h-100">
-                    <img src="<?= asset('assets/images/flags/in.png') ?>" alt="India" width="32" class="mb-2 rounded shadow-sm">
-                    <h6 class="font-serif fw-bold mb-1" style="font-size: clamp(0.85rem, 2vw, 1rem);">Mumbai Colaba</h6>
-                    <p class="small text-muted mb-0" style="font-size: 0.72rem;">Flagship Showroom & Workshop</p>
-                </div>
-            </div>
-            <div class="col-6 col-md-3">
-                <div class="p-3 p-sm-4 bg-white border rounded-1 shadow-soft h-100">
-                    <img src="<?= asset('assets/images/flags/ae.png') ?>" alt="UAE" width="32" class="mb-2 rounded shadow-sm">
-                    <h6 class="font-serif fw-bold mb-1" style="font-size: clamp(0.85rem, 2vw, 1rem);">Dubai DIFC</h6>
-                    <p class="small text-muted mb-0" style="font-size: 0.72rem;">Customer Support & Gulf Logistics</p>
-                </div>
-            </div>
+            <?php endforeach; ?>
         </div>
     </div>
 </section>

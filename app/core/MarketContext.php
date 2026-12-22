@@ -61,8 +61,8 @@ class MarketContext {
             }
         }
 
-        // 3. Fallback to default (US or first active)
-        $stmt = $db->prepare("SELECT * FROM countries WHERE is_active = 1 ORDER BY (code = 'US') DESC, id ASC LIMIT 1");
+        // 3. Fallback to default (IN or first active)
+        $stmt = $db->prepare("SELECT * FROM countries WHERE is_active = 1 ORDER BY (code = 'IN') DESC, id ASC LIMIT 1");
         $stmt->execute();
         $country = $stmt->fetch();
 
@@ -70,19 +70,19 @@ class MarketContext {
             // Absolute emergency fallback
             self::$activeCountry = [
                 'id' => 1,
-                'code' => 'US',
-                'name' => 'United States',
-                'currency_code' => 'USD',
-                'currency_symbol' => '$',
-                'currency_name' => 'US Dollar',
-                'exchange_rate_to_usd' => 1.0,
-                'tax_rate_percent' => 7.50,
-                'tax_name' => 'Sales Tax',
-                'flat_shipping_rate' => 15.00,
-                'free_shipping_threshold' => 150.00,
-                'return_window_days' => 30,
-                'phone_code' => '+1',
-                'flag_icon' => 'us',
+                'code' => 'IN',
+                'name' => 'India',
+                'currency_code' => 'INR',
+                'currency_symbol' => '₹',
+                'currency_name' => 'Indian Rupee',
+                'exchange_rate_to_usd' => 83.5,
+                'tax_rate_percent' => 18.00,
+                'tax_name' => 'GST (18%)',
+                'flat_shipping_rate' => 250.00,
+                'free_shipping_threshold' => 5000.00,
+                'return_window_days' => 15,
+                'phone_code' => '+91',
+                'flag_icon' => 'in',
                 'is_active' => 1
             ];
         } else {

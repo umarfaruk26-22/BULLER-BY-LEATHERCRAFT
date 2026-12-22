@@ -8,7 +8,7 @@ $activeCountry = MarketContext::getCountry();
         <div class="container">
             <div class="row g-4 mb-4 mb-md-5">
                 <!-- Brand Heritage -->
-                <div class="col-12 col-md-12 col-lg-6 mb-4 mb-lg-0">
+                <div class="col-12 col-md-12 col-lg-5 mb-4 mb-lg-0">
                     <a href="<?= url('') ?>" class="navbar-brand-logo mb-3" title="Buller Leather - Return to Storefront">
                         <img src="<?= asset('assets/images/buller-logo-gold.svg') ?>?v=<?= file_exists(dirname(__DIR__, 3) . '/assets/images/buller-logo-gold.svg') ? filemtime(dirname(__DIR__, 3) . '/assets/images/buller-logo-gold.svg') : '2.0.0' ?>" alt="Buller Leather Logo" class="brand-logo-icon">
                         <div class="brand-text-group">
@@ -16,7 +16,7 @@ $activeCountry = MarketContext::getCountry();
                             <span class="brand-sub" style="color: var(--color-gold);">By leathercraft</span>
                         </div>
                     </a>
-                    <p class="mb-4 text-light-50" style="font-size: 0.88rem; line-height: 1.7; opacity: 0.85; max-width: 520px;">
+                    <p class="mb-4 text-light-50" style="font-size: 0.88rem; line-height: 1.7; opacity: 0.85; max-width: 460px;">
                         Forged with unyielding dedication to ancestral leathercraft. We source exclusively prime full-grain hides, vegetable-tanned over months in European tanneries and constructed to outlast generations.
                     </p>
                     <?php
@@ -33,21 +33,31 @@ $activeCountry = MarketContext::getCountry();
                     <?php endif; ?>
                 </div>
 
-                <!-- Curations & Categories (2-col side by side on mobile) -->
-                <div class="col-6 col-md-6 col-lg-3">
+                <!-- Dynamic Shop Categories under Collections -->
+                <?php
+                $footerCategories = $categories ?? [];
+                if (empty($footerCategories)) {
+                    try {
+                        $footerDb = \App\Core\Database::getConnection();
+                        $footerCategories = $footerDb->query("SELECT * FROM categories WHERE status = 'active' ORDER BY sort_order ASC, id ASC")->fetchAll(PDO::FETCH_ASSOC);
+                    } catch (\Throwable $t) {
+                        $footerCategories = [];
+                    }
+                }
+                ?>
+                <div class="col-12 col-md-8 col-lg-4">
                     <h6 class="footer-heading">Collections</h6>
-                    <ul class="list-unstyled mb-0 footer-links-list">
-                        <li><a href="<?= url('shop?category=leather-jackets') ?>" class="footer-link">Biker & Jackets</a></li>
-                        <li><a href="<?= url('shop?category=bags-briefcases') ?>" class="footer-link">Briefcases</a></li>
-                        <li><a href="<?= url('shop?category=bags-briefcases') ?>" class="footer-link">Weekend Duffels</a></li>
-                        <li><a href="<?= url('shop?category=wallets-accessories') ?>" class="footer-link">Slim Wallets</a></li>
-                        <li><a href="<?= url('shop?category=handcrafted-belts') ?>" class="footer-link">Bridle Belts</a></li>
-                        <li><a href="<?= url('shop?category=footwear-boots') ?>" class="footer-link">Welted Boots</a></li>
+                    <ul class="list-unstyled mb-0 footer-links-list row row-cols-2 gx-3">
+                        <?php foreach ($footerCategories as $fCat): ?>
+                            <li class="col"><a href="<?= url('shop?category=' . urlencode($fCat['slug'])) ?>" class="footer-link"><?= e($fCat['name']) ?></a></li>
+                        <?php endforeach; ?>
+                        <li class="col"><a href="<?= url('shop?filter=new') ?>" class="footer-link">New Arrivals</a></li>
+                        <li class="col"><a href="<?= url('shop') ?>" class="footer-link fw-semibold" style="color: var(--color-gold-bright);">View All</a></li>
                     </ul>
                 </div>
 
-                <!-- Client Concierge (2-col side by side on mobile) -->
-                <div class="col-6 col-md-6 col-lg-3">
+                <!-- Client Concierge -->
+                <div class="col-12 col-md-4 col-lg-3">
                     <h6 class="footer-heading">Client Care</h6>
                     <ul class="list-unstyled mb-0 footer-links-list">
                         <li><a href="<?= url('about') ?>" class="footer-link">About Us</a></li>

@@ -3,193 +3,152 @@ use App\Core\Auth;
 use App\Core\MarketContext;
 
 $pageTitle = 'Contact Us';
-$pageDescription = 'Connect directly with Buller Leather regional offices across London, New York, Mumbai, and Dubai for bespoke fitting, corporate commissions, and customer support.';
+$pageDescription = 'Connect directly with Buller Leather showroom and customer support for custom manufacturing, corporate gifting, leather restoration, and orders.';
 
 // Get active shopping market
 $currentMarket = MarketContext::getCountry();
 $selectedCountryCode = strtoupper(trim($_GET['country'] ?? $currentMarket['code'] ?? 'IN'));
 
-// Dynamic regional showroom configuration from database
+// Dynamic regional showroom configuration from database (ONLY active regions)
 try {
     $db = \App\Core\Database::getConnection();
-    $dbCountries = $db->query("SELECT * FROM countries WHERE is_active = 1 ORDER BY id ASC")->fetchAll(PDO::FETCH_ASSOC);
+    $dbCountries = $db->query("SELECT * FROM countries WHERE is_active = 1 ORDER BY (code = 'IN') DESC, id ASC")->fetchAll(PDO::FETCH_ASSOC);
 } catch (\Throwable $t) {
     $dbCountries = [];
 }
 
-// Regional Directory Configuration defaults
-$regionalAteliers = [
+$standardWorkshopServices = [
+    'Custom Leather Product Manufacturing',
+    'Customized corporate gifts, bulk manufacturing and company logo branding.',
+    'Professional leather repair, cleaning and restoration services for selected leather products.',
+    'Complimentary leather conditioning and polishing service to help maintain the look and finish of your leather products.'
+];
+
+// Optional presentation defaults used ONLY when a region is active in DB
+$atelierDefaults = [
     'IN' => [
-        'name' => 'India',
-        'code' => 'IN',
-        'flag' => 'in',
         'city' => 'Mumbai',
         'atelier_title' => 'The Colaba Heritage Showroom & Workshop',
         'address' => 'Heritage Wing, 14 B.K. Boman Behram Marg, Colaba, Mumbai, Maharashtra 400001',
         'landmark' => 'Adjacent to Gateway of India Promenade',
         'phone' => '+91 (22) 6842 9100',
-        'phone_raw' => '+912268429100',
         'phone_code' => '+91',
         'email' => 'support.in@bullerleather.com',
         'whatsapp' => '+91 96385 30197',
-        'whatsapp_raw' => '919638530197',
         'hours' => 'Monday – Saturday: 10:00 AM – 8:00 PM IST',
         'sunday' => 'Sunday: By Prior Appointment Only',
         'shipping_partner' => 'Blue Dart Apex & Air Express (Pre-Insured)',
         'turnaround' => '24 – 48 Hours Across Major Metros',
-        'services' => [
-            'Custom Leather Product Manufacturing',
-            'Customized corporate gifts, bulk manufacturing and company logo branding.',
-            'Professional leather repair, cleaning and restoration services for selected leather products.',
-            'Complimentary leather conditioning and polishing service to help maintain the look and finish of your leather products.'
-        ],
-        'specialist' => 'Arjun Singhania',
-        'specialist_title' => 'Head of Client Services',
-        'badge' => 'South Asia Flagship Showroom'
+        'badge' => 'India Flagship Showroom'
     ],
     'US' => [
-        'name' => 'United States',
-        'code' => 'US',
-        'flag' => 'us',
         'city' => 'New York',
         'atelier_title' => 'SoHo Private Showroom & Client Suites',
         'address' => '482 Broome Street, 3rd Floor Penthouse, SoHo, New York, NY 10013',
         'landmark' => 'Between Wooster & West Broadway',
         'phone' => '+1 (800) 285-5371',
-        'phone_raw' => '+18002855371',
         'phone_code' => '+1',
         'email' => 'support.us@bullerleather.com',
         'whatsapp' => '+1 (212) 555-0194',
-        'whatsapp_raw' => '12125550194',
         'hours' => 'Monday – Friday: 9:00 AM – 6:00 PM EST',
         'sunday' => 'Saturday & Sunday: Private Showings',
         'shipping_partner' => 'FedEx Air Priority & DHL Express',
         'turnaround' => 'Next-Day Delivery Across Continental US',
-        'services' => [
-            'Custom Leather Product Manufacturing',
-            'Customized corporate gifts, bulk manufacturing and company logo branding.',
-            'Professional leather repair, cleaning and restoration services for selected leather products.',
-            'Complimentary leather conditioning and polishing service to help maintain the look and finish of your leather products.'
-        ],
-        'specialist' => 'Eleanor Vance',
-        'specialist_title' => 'Senior Client Director (Americas)',
         'badge' => 'North America Private Showroom'
     ],
     'GB' => [
-        'name' => 'United Kingdom',
-        'code' => 'GB',
-        'flag' => 'gb',
         'city' => 'London',
         'atelier_title' => 'Mayfair Historic Showroom & Workshop',
         'address' => '48 Conduit Street, Mayfair, London W1S 2YG, United Kingdom',
         'landmark' => 'Steps from Savile Row & Bond Street',
         'phone' => '+44 (20) 7946 0920',
-        'phone_raw' => '+442079460920',
         'phone_code' => '+44',
         'email' => 'support.uk@bullerleather.com',
         'whatsapp' => '+44 7700 900142',
-        'whatsapp_raw' => '447700900142',
         'hours' => 'Monday – Friday: 9:30 AM – 6:30 PM GMT',
         'sunday' => 'Saturday: 10:00 AM – 5:00 PM GMT',
         'shipping_partner' => 'Royal Mail Special Delivery & DPD Priority',
         'turnaround' => 'Same-Day Central London Chauffeur Dispatch',
-        'services' => [
-            'Custom Leather Product Manufacturing',
-            'Customized corporate gifts, bulk manufacturing and company logo branding.',
-            'Professional leather repair, cleaning and restoration services for selected leather products.',
-            'Complimentary leather conditioning and polishing service to help maintain the look and finish of your leather products.'
-        ],
-        'specialist' => 'Charles Sterling',
-        'specialist_title' => 'Master Craftsman & Workshop Curator',
         'badge' => 'European Headquarters & Workshop'
     ],
     'AE' => [
-        'name' => 'United Arab Emirates',
-        'code' => 'AE',
-        'flag' => 'ae',
         'city' => 'Dubai',
         'atelier_title' => 'DIFC Private Showroom & Client Suites',
         'address' => 'Gate Village 04, Level 5, Dubai International Financial Centre (DIFC), Dubai, UAE',
         'landmark' => 'Adjacent to The Gate Building',
         'phone' => '+971 (4) 362 7800',
-        'phone_raw' => '+97143627800',
         'phone_code' => '+971',
         'email' => 'support.uae@bullerleather.com',
         'whatsapp' => '+971 50 123 4567',
-        'whatsapp_raw' => '971501234567',
         'hours' => 'Sunday – Thursday: 10:00 AM – 7:00 PM GST',
         'sunday' => 'Friday & Saturday: Dedicated Private Appointments',
         'shipping_partner' => 'DHL Express Gulf & VIP Chauffeur Courier',
         'turnaround' => 'Same-Day Delivery in Dubai & Abu Dhabi',
-        'services' => [
-            'Custom Leather Product Manufacturing',
-            'Customized corporate gifts, bulk manufacturing and company logo branding.',
-            'Professional leather repair, cleaning and restoration services for selected leather products.',
-            'Complimentary leather conditioning and polishing service to help maintain the look and finish of your leather products.'
-        ],
-        'specialist' => 'Tariq Al-Maktoum',
-        'specialist_title' => 'GCC Regional Client Director',
         'badge' => 'Middle East Flagship Suite'
     ]
 ];
 
-// Merge and dynamically register all active countries from the database
+// Build regional directory strictly from active DB countries
+$regionalAteliers = [];
 foreach ($dbCountries as $dc) {
     $code = strtoupper($dc['code']);
+    $def = $atelierDefaults[$code] ?? [];
     $cleanFlag = strtolower($code);
     $flagLocal = 'assets/images/flags/' . $cleanFlag . '.png';
-    $flagUrl = file_exists(dirname(__DIR__, 2) . '/' . $flagLocal) ? asset($flagLocal) : "https://flagcdn.com/w40/{$cleanFlag}.png";
+    $flagUrl = file_exists(dirname(__DIR__, 3) . '/' . $flagLocal) ? asset($flagLocal) : "https://flagcdn.com/w40/{$cleanFlag}.png";
 
-    if (isset($regionalAteliers[$code])) {
-        if (!empty($dc['name'])) $regionalAteliers[$code]['name'] = $dc['name'];
-        if (!empty($dc['city'])) $regionalAteliers[$code]['city'] = $dc['city'];
-        if (!empty($dc['atelier_title'])) $regionalAteliers[$code]['atelier_title'] = $dc['atelier_title'];
-        if (!empty($dc['address'])) $regionalAteliers[$code]['address'] = $dc['address'];
-        if (!empty($dc['contact_phone'])) {
-            $regionalAteliers[$code]['phone'] = $dc['contact_phone'];
-            $regionalAteliers[$code]['phone_raw'] = preg_replace('/[^0-9+]/', '', $dc['contact_phone']);
-        }
-        if (!empty($dc['phone_code'])) $regionalAteliers[$code]['phone_code'] = $dc['phone_code'];
-        if (!empty($dc['contact_email'])) $regionalAteliers[$code]['email'] = $dc['contact_email'];
-        if (!empty($dc['contact_whatsapp'])) {
-            $regionalAteliers[$code]['whatsapp'] = $dc['contact_whatsapp'];
-            $regionalAteliers[$code]['whatsapp_raw'] = preg_replace('/[^0-9]/', '', $dc['contact_whatsapp']);
-        }
-        if (!empty($dc['support_hours'])) $regionalAteliers[$code]['hours'] = $dc['support_hours'];
-        if (!empty($dc['shipping_partner'])) $regionalAteliers[$code]['shipping_partner'] = $dc['shipping_partner'];
-        $regionalAteliers[$code]['flag_img_url'] = $flagUrl;
-    } else {
-        // Construct new country showroom profile dynamically
-        $regionalAteliers[$code] = [
-            'name' => $dc['name'],
-            'code' => $code,
-            'flag' => $cleanFlag,
-            'flag_img_url' => $flagUrl,
-            'city' => !empty($dc['city']) ? $dc['city'] : $dc['name'] . ' Regional Hub',
-            'atelier_title' => !empty($dc['atelier_title']) ? $dc['atelier_title'] : $dc['name'] . ' Dedicated Showroom & Client Suites',
-            'address' => !empty($dc['address']) ? $dc['address'] : 'Executive Client Suites, ' . $dc['name'],
-            'landmark' => 'Central Business District',
-            'phone' => !empty($dc['contact_phone']) ? $dc['contact_phone'] : ($dc['phone_code'] . ' Client Desk'),
-            'phone_raw' => preg_replace('/[^0-9+]/', '', $dc['contact_phone'] ?? $dc['phone_code']),
-            'phone_code' => $dc['phone_code'] ?? '+1',
-            'email' => !empty($dc['contact_email']) ? $dc['contact_email'] : 'support.' . strtolower($code) . '@bullerleather.com',
-            'whatsapp' => !empty($dc['contact_whatsapp']) ? $dc['contact_whatsapp'] : ($dc['contact_phone'] ?? ''),
-            'whatsapp_raw' => preg_replace('/[^0-9]/', '', $dc['contact_whatsapp'] ?? $dc['contact_phone'] ?? ''),
-            'hours' => !empty($dc['support_hours']) ? $dc['support_hours'] : 'Monday – Friday: 9:00 AM – 6:00 PM Local Time',
-            'sunday' => 'Weekend: Dedicated Private Appointments',
-            'shipping_partner' => !empty($dc['shipping_partner']) ? $dc['shipping_partner'] : 'DHL Express Priority Courier',
-            'turnaround' => '1 – 3 Business Days Express Delivery',
-            'services' => [
-                'Custom Leather Product Manufacturing',
-                'Customized corporate gifts, bulk manufacturing and company logo branding.',
-                'Professional leather repair, cleaning and restoration services for selected leather products.',
-                'Complimentary leather conditioning and polishing service to help maintain the look and finish of your leather products.'
-            ],
-            'specialist' => 'Regional Client Concierge',
-            'specialist_title' => 'Client Advisory Desk (' . $dc['name'] . ')',
-            'badge' => $dc['name'] . ' Regional Office'
-        ];
-    }
+    $phone = !empty($dc['contact_phone']) ? $dc['contact_phone'] : ($def['phone'] ?? (($dc['phone_code'] ?? '') . ' Client Desk'));
+    $whatsapp = !empty($dc['contact_whatsapp']) ? $dc['contact_whatsapp'] : ($def['whatsapp'] ?? $phone);
+
+    $regionalAteliers[$code] = [
+        'name' => $dc['name'],
+        'code' => $code,
+        'flag' => $cleanFlag,
+        'flag_img_url' => $flagUrl,
+        'city' => !empty($dc['city']) ? $dc['city'] : ($def['city'] ?? ($dc['name'] . ' Regional Hub')),
+        'atelier_title' => !empty($dc['atelier_title']) ? $dc['atelier_title'] : ($def['atelier_title'] ?? ($dc['name'] . ' Dedicated Showroom & Client Suites')),
+        'address' => !empty($dc['address']) ? $dc['address'] : ($def['address'] ?? ('Executive Client Suites, ' . $dc['name'])),
+        'landmark' => $def['landmark'] ?? 'Central Business District',
+        'phone' => $phone,
+        'phone_raw' => preg_replace('/[^0-9+]/', '', $phone),
+        'phone_code' => !empty($dc['phone_code']) ? $dc['phone_code'] : ($def['phone_code'] ?? '+91'),
+        'email' => !empty($dc['contact_email']) ? $dc['contact_email'] : ($def['email'] ?? ('support.' . strtolower($code) . '@bullerleather.com')),
+        'whatsapp' => $whatsapp,
+        'whatsapp_raw' => preg_replace('/[^0-9]/', '', $whatsapp),
+        'hours' => !empty($dc['support_hours']) ? $dc['support_hours'] : ($def['hours'] ?? 'Monday – Saturday: 10:00 AM – 8:00 PM Local Time'),
+        'sunday' => $def['sunday'] ?? 'Weekend: By Prior Appointment Only',
+        'shipping_partner' => !empty($dc['shipping_partner']) ? $dc['shipping_partner'] : ($def['shipping_partner'] ?? 'Priority Insured Courier'),
+        'turnaround' => $def['turnaround'] ?? '1 – 3 Business Days Express Delivery',
+        'services' => $standardWorkshopServices,
+        'badge' => $def['badge'] ?? ($dc['name'] . ' Regional Office')
+    ];
+}
+
+// Emergency fallback to India if DB returns no active regions
+if (empty($regionalAteliers)) {
+    $def = $atelierDefaults['IN'];
+    $regionalAteliers['IN'] = [
+        'name' => 'India',
+        'code' => 'IN',
+        'flag' => 'in',
+        'flag_img_url' => asset('assets/images/flags/in.png'),
+        'city' => $def['city'],
+        'atelier_title' => $def['atelier_title'],
+        'address' => $def['address'],
+        'landmark' => $def['landmark'],
+        'phone' => $def['phone'],
+        'phone_raw' => preg_replace('/[^0-9+]/', '', $def['phone']),
+        'phone_code' => $def['phone_code'],
+        'email' => $def['email'],
+        'whatsapp' => $def['whatsapp'],
+        'whatsapp_raw' => preg_replace('/[^0-9]/', '', $def['whatsapp']),
+        'hours' => $def['hours'],
+        'sunday' => $def['sunday'],
+        'shipping_partner' => $def['shipping_partner'],
+        'turnaround' => $def['turnaround'],
+        'services' => $standardWorkshopServices,
+        'badge' => $def['badge']
+    ];
 }
 
 // Ensure default fallback country exists in active list
@@ -240,6 +199,7 @@ require __DIR__ . '/../layouts/header.php';
     </div>
 </section>
 
+<?php if (count($regionalAteliers) > 1): ?>
 <!-- Country Tabs Selector Bar -->
 <section class="py-2 py-md-3 border-bottom sticky-top-country" style="background-color: var(--color-cream); border-color: var(--color-border) !important;">
     <div class="container">
@@ -266,6 +226,7 @@ require __DIR__ . '/../layouts/header.php';
         </div>
     </div>
 </section>
+<?php endif; ?>
 
 <!-- Main Contact Area: Showroom Details & Localized Form -->
 <section class="py-4 py-md-5" style="background-color: var(--color-ivory);">
@@ -375,17 +336,10 @@ require __DIR__ . '/../layouts/header.php';
                             <div class="small text-muted" id="atelierSunday" style="font-size: 0.78rem;"><?= e($currentAtelier['sunday']) ?></div>
                         </div>
 
-                        <div class="mb-4">
+                        <div class="mb-2">
                             <span class="d-block small text-muted text-uppercase fw-bold mb-1" style="letter-spacing: 0.1em; font-size: 0.68rem;">Regional Shipping Partner</span>
                             <div class="small text-dark fw-medium" id="atelierShipping"><i class="bi bi-box-seam me-1 text-gold"></i> <?= e($currentAtelier['shipping_partner']) ?></div>
                             <div class="small text-muted" id="atelierTurnaround" style="font-size: 0.78rem;"><?= e($currentAtelier['turnaround']) ?></div>
-                        </div>
-
-                        <!-- Lead Specialist Card -->
-                        <div class="p-3 rounded-1" style="background-color: var(--color-cream); border: 1px solid var(--color-border);">
-                            <span class="d-block small text-muted text-uppercase fw-bold" style="letter-spacing: 0.1em; font-size: 0.64rem;">Dedicated Regional Director</span>
-                            <div class="fw-bold text-dark font-serif" id="atelierSpecialist"><?= e($currentAtelier['specialist']) ?></div>
-                            <div class="small text-muted" id="atelierSpecialistTitle" style="font-size: 0.76rem;"><?= e($currentAtelier['specialist_title']) ?></div>
                         </div>
                     </div>
 
@@ -539,20 +493,22 @@ require __DIR__ . '/../layouts/header.php';
 <section class="py-5" style="background-color: var(--color-cream); border-top: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border);">
     <div class="container py-4">
         <div class="text-center max-w-700 mx-auto mb-5">
-            <span class="text-uppercase small fw-bold" style="color: var(--color-cognac); letter-spacing: 0.22em;">Global Network</span>
-            <h2 class="font-serif display-6 fw-bold mt-2 mb-3" style="color: var(--color-espresso-deep);">Four International Flagship Showrooms</h2>
-            <p class="text-muted">Direct appointment booking and international logistics support across every primary time zone.</p>
+            <span class="text-uppercase small fw-bold" style="color: var(--color-cognac); letter-spacing: 0.22em;">Showroom Directory</span>
+            <h2 class="font-serif display-6 fw-bold mt-2 mb-3" style="color: var(--color-espresso-deep);">
+                <?= count($regionalAteliers) === 1 ? 'Our Flagship Showroom' : count($regionalAteliers) . ' Active Regional Showrooms' ?>
+            </h2>
+            <p class="text-muted">Direct appointment booking and dedicated customer support.</p>
         </div>
 
-        <div class="row g-4">
+        <div class="row g-4 justify-content-center">
             <?php foreach ($regionalAteliers as $code => $at): ?>
                 <div class="col-md-6 col-lg-3">
                     <div class="card h-100 border-0 shadow-soft p-4 text-center <?= ($code === $selectedCountryCode) ? 'border-gold-active' : '' ?>" style="background: #ffffff; border-radius: 8px;">
-                        <img src="<?= asset('assets/images/flags/' . $at['flag'] . '.png') ?>" alt="<?= $at['name'] ?>" width="34" height="24" class="rounded shadow-xs mx-auto mb-3">
-                        <h5 class="font-serif fw-bold mb-1" style="color: var(--color-espresso-deep);"><?= $at['name'] ?></h5>
-                        <p class="small text-muted mb-2"><?= $at['city'] ?> Showroom</p>
-                        <div class="small fw-semibold text-dark mb-3" style="font-size: 0.82rem;"><?= $at['phone'] ?></div>
-                        <button type="button" class="btn btn-outline-dark btn-sm mt-auto" onclick="switchContactCountry('<?= $code ?>'); window.scrollTo({top: 400, behavior: 'smooth'});">
+                        <img src="<?= e($at['flag_img_url'] ?? asset('assets/images/flags/' . $at['flag'] . '.png')) ?>" alt="<?= e($at['name']) ?>" width="34" height="24" class="rounded shadow-xs mx-auto mb-3">
+                        <h5 class="font-serif fw-bold mb-1" style="color: var(--color-espresso-deep);"><?= e($at['name']) ?></h5>
+                        <p class="small text-muted mb-2"><?= e($at['city']) ?> Showroom</p>
+                        <div class="small fw-semibold text-dark mb-3" style="font-size: 0.82rem;"><?= e($at['phone']) ?></div>
+                        <button type="button" class="btn btn-outline-dark btn-sm mt-auto" onclick="switchContactCountry('<?= e($code) ?>'); window.scrollTo({top: 400, behavior: 'smooth'});">
                             Select Showroom <i class="bi bi-arrow-right ms-1"></i>
                         </button>
                     </div>
@@ -575,7 +531,7 @@ require __DIR__ . '/../layouts/header.php';
                 <div class="accordion-item border mb-3 rounded shadow-xs" style="border-color: var(--color-border) !important;">
                     <h2 class="accordion-header">
                         <button class="accordion-button collapsed fw-bold font-serif" type="button" data-bs-toggle="collapse" data-bs-target="#faq1">
-                            How do I schedule a bespoke jacket fitting in London, New York, Mumbai, or Dubai?
+                            How do I schedule a bespoke fitting or showroom appointment?
                         </button>
                     </h2>
                     <div id="faq1" class="accordion-collapse collapse" data-bs-parent="#contactFaqAccordion">
@@ -655,10 +611,6 @@ function switchContactCountry(code) {
     document.getElementById('atelierSunday').textContent = at.sunday;
     document.getElementById('atelierShipping').innerHTML = '<i class="bi bi-box-seam me-1 text-gold"></i> ' + at.shipping_partner;
     document.getElementById('atelierTurnaround').textContent = at.turnaround;
-
-    // Specialist
-    document.getElementById('atelierSpecialist').textContent = at.specialist;
-    document.getElementById('atelierSpecialistTitle').textContent = at.specialist_title;
 
     // Services
     const srvList = document.getElementById('atelierServicesList');
