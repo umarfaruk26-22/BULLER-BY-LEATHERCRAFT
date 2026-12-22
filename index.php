@@ -73,66 +73,15 @@ switch ($route) {
         $bestStmt->execute([$countryId]);
         $bestsellerProducts = $bestStmt->fetchAll();
 
-        // Customer Reviews
-        $revStmt = $db->query("SELECT pr.*, u.full_name as user_name, c.name as country_name 
+        // Customer Reviews (100% database-driven, synced with Admin Panel)
+        $revStmt = $db->query("SELECT pr.*, 
+                                      COALESCE(NULLIF(pr.reviewer_name, ''), u.full_name) as user_name, 
+                                      COALESCE(NULLIF(pr.reviewer_location, ''), c.name) as country_name 
                                FROM product_reviews pr 
                                JOIN users u ON pr.user_id = u.id 
                                JOIN countries c ON pr.country_id = c.id 
-                               WHERE pr.status = 'approved' ORDER BY pr.id DESC LIMIT 12");
+                               WHERE pr.status = 'approved' ORDER BY pr.id DESC LIMIT 20");
         $reviews = $revStmt->fetchAll();
-
-        // Additional short verified customer reviews for homepage carousel
-        $extraReviews = [
-            [
-                'rating' => 5,
-                'review_title' => 'Worth every rupee',
-                'review_body' => 'Bought a wallet and belt. Leather feels solid and the stitching is super clean.',
-                'user_name' => 'Rohan Mehta',
-                'country_name' => 'India',
-            ],
-            [
-                'rating' => 5,
-                'review_title' => 'Fast delivery, great finish',
-                'review_body' => 'Ordered the Chelsea boots for my husband. True to size and arrived neatly packed.',
-                'user_name' => 'Sarah Jenkins',
-                'country_name' => 'United Kingdom',
-            ],
-            [
-                'rating' => 5,
-                'review_title' => 'Great for corporate gifting',
-                'review_body' => 'Got 25 custom-branded wallets for our team. Everyone loved the logo embossing.',
-                'user_name' => 'Imran Shaikh',
-                'country_name' => 'United Arab Emirates',
-            ],
-            [
-                'rating' => 5,
-                'review_title' => 'Gets better with use',
-                'review_body' => 'Using the weekend duffel for 3 months now. Strong straps and holds plenty without looking bulky.',
-                'user_name' => 'David Carter',
-                'country_name' => 'United States',
-            ],
-            [
-                'rating' => 4,
-                'review_title' => 'Very soft and classy',
-                'review_body' => 'Loved the leather quality and neat finish. Wish there were a couple more color options.',
-                'user_name' => 'Priya Nair',
-                'country_name' => 'India',
-            ],
-            [
-                'rating' => 5,
-                'review_title' => 'Helpful after-care service',
-                'review_body' => 'Visited for conditioning and polishing. My old bag looks fresh and almost new again.',
-                'user_name' => 'Daniel Brooks',
-                'country_name' => 'United Kingdom',
-            ],
-        ];
-
-        $existingTitles = array_map('strtolower', array_column($reviews, 'review_title'));
-        foreach ($extraReviews as $extra) {
-            if (!in_array(strtolower($extra['review_title']), $existingTitles, true)) {
-                $reviews[] = $extra;
-            }
-        }
 
         require __DIR__ . '/app/views/storefront/home.php';
         break;
@@ -234,7 +183,10 @@ switch ($route) {
         }
 
         // Approved Reviews for this product
-        $revStmt = $db->prepare("SELECT pr.*, u.full_name as user_name, c.name as country_name, c.code as country_code 
+        $revStmt = $db->prepare("SELECT pr.*, 
+                                        COALESCE(NULLIF(pr.reviewer_name, ''), u.full_name) as user_name, 
+                                        COALESCE(NULLIF(pr.reviewer_location, ''), c.name) as country_name, 
+                                        c.code as country_code 
                                  FROM product_reviews pr 
                                  JOIN users u ON pr.user_id = u.id 
                                  JOIN countries c ON pr.country_id = c.id 
@@ -2365,7 +2317,8 @@ switch ($route) {
         $statusCounts = $cStmt->fetch();
 
         $sql = "SELECT pr.*, p.title as product_title, p.sku, p.primary_image as product_image,
-                       u.full_name as user_name, u.email as user_email,
+                       COALESCE(NULLIF(pr.reviewer_name, ''), u.full_name) as user_name, u.email as user_email,
+                       COALESCE(NULLIF(pr.reviewer_location, ''), c.name) as display_location,
                        c.name as country_name, c.code as country_code
                 FROM product_reviews pr
                 JOIN products p ON pr.product_id = p.id
@@ -2395,7 +2348,121 @@ switch ($route) {
         $rStmt->execute($params);
         $reviews = $rStmt->fetchAll();
 
+        $reviewProducts = $db->query("SELECT id, title, sku FROM products ORDER BY title ASC")->fetchAll();
+
         require __DIR__ . '/app/views/admin/reviews.php';
+        break;
+
+    case 'superadmin/reviews/create':
+    case 'admin/reviews/create':
+        Auth::requireCountryAdmin();
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            if (!Auth::verifyCsrfToken($_POST['csrf_token'] ?? '')) die("CSRF error");
+            $productId = (int)($_POST['product_id'] ?? 0);
+            $rating = max(1, min(5, (int)($_POST['rating'] ?? 5)));
+            $status = $_POST['status'] ?? 'approved';
+            if (!in_array($status, ['pending', 'approved', 'rejected'], true)) {
+                $status = 'approved';
+            }
+            $reviewerName = trim($_POST['reviewer_name'] ?? '');
+            $reviewerLocation = trim($_POST['reviewer_location'] ?? '');
+            $title = trim($_POST['review_title'] ?? '');
+            $body = trim($_POST['review_body'] ?? '');
+
+            $targetCountryId = (int)($_POST['country_id'] ?? 0);
+            if (Auth::isSuperAdmin()) {
+                if (!$targetCountryId) {
+                    $targetCountryId = (int)($db->query("SELECT id FROM countries WHERE is_active = 1 ORDER BY (code = 'IN') DESC, id ASC LIMIT 1")->fetchColumn() ?: 1);
+                }
+            } else {
+                $permittedIds = Auth::permittedCountryIds();
+                if ($targetCountryId && in_array($targetCountryId, $permittedIds, true)) {
+                    Auth::enforceCountryAccess($targetCountryId);
+                } else {
+                    $targetCountryId = (int)($permittedIds[0] ?? 1);
+                }
+            }
+
+            $chkProd = $db->prepare("SELECT id FROM products WHERE id = ? LIMIT 1");
+            $chkProd->execute([$productId]);
+            if (!$chkProd->fetchColumn() || $title === '' || $body === '') {
+                flash('admin_error', 'Please select a valid product and fill in both review title and message.');
+                redirect(Auth::isSuperAdmin() ? 'superadmin/reviews' : 'admin/reviews');
+            }
+
+            $ins = $db->prepare("INSERT INTO product_reviews (product_id, user_id, country_id, reviewer_name, reviewer_location, rating, review_title, review_body, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+            $ins->execute([
+                $productId,
+                (int)Auth::id(),
+                $targetCountryId,
+                $reviewerName !== '' ? mb_substr($reviewerName, 0, 120) : null,
+                $reviewerLocation !== '' ? mb_substr($reviewerLocation, 0, 100) : null,
+                $rating,
+                mb_substr($title, 0, 150),
+                $body,
+                $status
+            ]);
+            $newRevId = (int)$db->lastInsertId();
+            AuditLogger::log(Auth::id(), 'create_review', 'product_reviews', $newRevId, ['product_id' => $productId, 'rating' => $rating, 'status' => $status]);
+            flash('admin_success', 'New customer review added and synced with the storefront.');
+            redirect(Auth::isSuperAdmin() ? 'superadmin/reviews' : 'admin/reviews');
+        }
+        break;
+
+    case 'superadmin/reviews/edit':
+    case 'admin/reviews/edit':
+        Auth::requireCountryAdmin();
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            if (!Auth::verifyCsrfToken($_POST['csrf_token'] ?? '')) die("CSRF error");
+            $revId = (int)($_POST['review_id'] ?? 0);
+            $chkStmt = $db->prepare("SELECT * FROM product_reviews WHERE id = ?");
+            $chkStmt->execute([$revId]);
+            $review = $chkStmt->fetch();
+
+            if (!$review) {
+                flash('admin_error', 'Review not found.');
+                redirect(Auth::isSuperAdmin() ? 'superadmin/reviews' : 'admin/reviews');
+            }
+
+            if (!Auth::isSuperAdmin()) {
+                Auth::enforceCountryAccess((int)$review['country_id']);
+            }
+
+            $productId = (int)($_POST['product_id'] ?? $review['product_id']);
+            $rating = max(1, min(5, (int)($_POST['rating'] ?? $review['rating'])));
+            $status = $_POST['status'] ?? $review['status'];
+            if (!in_array($status, ['pending', 'approved', 'rejected'], true)) {
+                $status = $review['status'];
+            }
+            $reviewerName = trim($_POST['reviewer_name'] ?? '');
+            $reviewerLocation = trim($_POST['reviewer_location'] ?? '');
+            $title = trim($_POST['review_title'] ?? '');
+            $body = trim($_POST['review_body'] ?? '');
+
+            $chkProd = $db->prepare("SELECT id FROM products WHERE id = ? LIMIT 1");
+            $chkProd->execute([$productId]);
+            if (!$chkProd->fetchColumn() || $title === '' || $body === '') {
+                flash('admin_error', 'Please select a valid product and ensure review title and message are not empty.');
+                redirect(Auth::isSuperAdmin() ? 'superadmin/reviews' : 'admin/reviews');
+            }
+
+            $upd = $db->prepare("UPDATE product_reviews 
+                                 SET product_id = ?, reviewer_name = ?, reviewer_location = ?, rating = ?, review_title = ?, review_body = ?, status = ? 
+                                 WHERE id = ?");
+            $upd->execute([
+                $productId,
+                $reviewerName !== '' ? mb_substr($reviewerName, 0, 120) : null,
+                $reviewerLocation !== '' ? mb_substr($reviewerLocation, 0, 100) : null,
+                $rating,
+                mb_substr($title, 0, 150),
+                $body,
+                $status,
+                $revId
+            ]);
+            AuditLogger::log(Auth::id(), 'edit_review', 'product_reviews', $revId, ['product_id' => $productId, 'rating' => $rating, 'status' => $status]);
+            flash('admin_success', 'Customer review updated successfully.');
+            redirect(Auth::isSuperAdmin() ? 'superadmin/reviews' : 'admin/reviews');
+        }
         break;
 
     case 'superadmin/reviews/update-status':

@@ -28,7 +28,7 @@ require __DIR__ . '/../layouts/admin_header.php';
             <p class="text-muted small mb-0">Review, approve, or reject customer feedback and satisfaction ratings across regional boutiques.</p>
         </div>
 
-        <div class="d-flex gap-2 align-items-center">
+        <div class="d-flex gap-2 align-items-center flex-wrap">
             <?php if ($isSuper && !empty($allCountries)): ?>
                 <div class="dropdown">
                     <button class="btn btn-outline-dark btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown">
@@ -47,6 +47,9 @@ require __DIR__ . '/../layouts/admin_header.php';
                     </ul>
                 </div>
             <?php endif; ?>
+            <button type="button" class="btn btn-dark btn-sm d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#addReviewModal">
+                <i class="bi bi-plus-lg"></i> Add Review
+            </button>
         </div>
     </div>
 
@@ -139,8 +142,8 @@ require __DIR__ . '/../layouts/admin_header.php';
                                 <td>
                                     <div><strong><?= e($rev['user_name'] ?? 'Customer') ?></strong></div>
                                     <div class="small text-muted d-flex align-items-center gap-1 mt-1">
-                                        <?= country_flag($rev['country_code'] ?? '', $rev['country_name'] ?? '', 16) ?>
-                                        <span><?= e($rev['country_name'] ?? 'Global') ?></span>
+                                        <i class="bi bi-geo-alt text-warning"></i>
+                                        <span><?= e($rev['display_location'] ?? $rev['country_name'] ?? 'Global') ?></span>
                                     </div>
                                 </td>
                                 <td>
@@ -166,6 +169,23 @@ require __DIR__ . '/../layouts/admin_header.php';
                                 </td>
                                 <td class="text-end">
                                     <div class="d-inline-flex gap-1">
+                                        <!-- Edit Review Button -->
+                                        <button type="button"
+                                                class="btn btn-outline-primary btn-sm py-1 px-2 edit-review-btn"
+                                                title="Edit Review"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#editReviewModal"
+                                                data-review-id="<?= (int)$rev['id'] ?>"
+                                                data-product-id="<?= (int)$rev['product_id'] ?>"
+                                                data-reviewer-name="<?= e($rev['user_name'] ?? '') ?>"
+                                                data-reviewer-location="<?= e($rev['display_location'] ?? $rev['country_name'] ?? '') ?>"
+                                                data-rating="<?= (int)$rev['rating'] ?>"
+                                                data-status="<?= e($rev['status']) ?>"
+                                                data-review-title="<?= e($rev['review_title']) ?>"
+                                                data-review-body="<?= e($rev['review_body']) ?>">
+                                            <i class="bi bi-pencil"></i>
+                                        </button>
+
                                         <?php if ($rev['status'] !== 'approved'): ?>
                                             <!-- Approve Form -->
                                             <form action="<?= url('admin/reviews/update-status') ?>" method="POST" class="d-inline">
@@ -208,5 +228,161 @@ require __DIR__ . '/../layouts/admin_header.php';
         <?php endif; ?>
     </div>
 </div>
+
+<!-- Edit Review Modal -->
+<div class="modal fade" id="editReviewModal" tabindex="-1" aria-labelledby="editReviewModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow-lg">
+            <form action="<?= url('admin/reviews/edit') ?>" method="POST">
+                <input type="hidden" name="csrf_token" value="<?= Auth::csrfToken() ?>">
+                <input type="hidden" name="review_id" id="editReviewId">
+                <div class="modal-header border-bottom">
+                    <h5 class="modal-title font-serif fw-bold" id="editReviewModalLabel" style="color: var(--color-espresso-deep);">
+                        <i class="bi bi-pencil-square text-warning me-2"></i>Edit Customer Review
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold text-uppercase">Customer Name</label>
+                            <input type="text" name="reviewer_name" id="editReviewerName" class="form-control" maxlength="120" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold text-uppercase">Country / Location Label</label>
+                            <input type="text" name="reviewer_location" id="editReviewerLocation" class="form-control" maxlength="100" placeholder="e.g. India, United Kingdom">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold text-uppercase">Product</label>
+                            <select name="product_id" id="editReviewProductId" class="form-select" required>
+                                <?php foreach (($reviewProducts ?? []) as $rp): ?>
+                                    <option value="<?= (int)$rp['id'] ?>"><?= e($rp['title']) ?><?= !empty($rp['sku']) ? ' (' . e($rp['sku']) . ')' : '' ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold text-uppercase">Rating</label>
+                            <select name="rating" id="editReviewRating" class="form-select" required>
+                                <option value="5">5 Stars</option>
+                                <option value="4">4 Stars</option>
+                                <option value="3">3 Stars</option>
+                                <option value="2">2 Stars</option>
+                                <option value="1">1 Star</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold text-uppercase">Status</label>
+                            <select name="status" id="editReviewStatus" class="form-select" required>
+                                <option value="approved">Approved</option>
+                                <option value="pending">Pending</option>
+                                <option value="rejected">Rejected</option>
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-bold text-uppercase">Review Title</label>
+                            <input type="text" name="review_title" id="editReviewTitle" class="form-control" maxlength="150" required>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-bold text-uppercase">Review Message</label>
+                            <textarea name="review_body" id="editReviewBody" class="form-control" rows="4" required></textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-top">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-dark btn-sm px-4">
+                        <i class="bi bi-check2 me-1"></i> Save Changes
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Add Review Modal -->
+<div class="modal fade" id="addReviewModal" tabindex="-1" aria-labelledby="addReviewModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow-lg">
+            <form action="<?= url('admin/reviews/create') ?>" method="POST">
+                <input type="hidden" name="csrf_token" value="<?= Auth::csrfToken() ?>">
+                <div class="modal-header border-bottom">
+                    <h5 class="modal-title font-serif fw-bold" id="addReviewModalLabel" style="color: var(--color-espresso-deep);">
+                        <i class="bi bi-plus-circle text-warning me-2"></i>Add Customer Review
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold text-uppercase">Customer Name</label>
+                            <input type="text" name="reviewer_name" class="form-control" maxlength="120" placeholder="e.g. Rohan Mehta" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold text-uppercase">Country / Location Label</label>
+                            <input type="text" name="reviewer_location" class="form-control" maxlength="100" value="India" placeholder="e.g. India">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold text-uppercase">Product</label>
+                            <select name="product_id" class="form-select" required>
+                                <?php foreach (($reviewProducts ?? []) as $rp): ?>
+                                    <option value="<?= (int)$rp['id'] ?>"><?= e($rp['title']) ?><?= !empty($rp['sku']) ? ' (' . e($rp['sku']) . ')' : '' ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold text-uppercase">Rating</label>
+                            <select name="rating" class="form-select" required>
+                                <option value="5" selected>5 Stars</option>
+                                <option value="4">4 Stars</option>
+                                <option value="3">3 Stars</option>
+                                <option value="2">2 Stars</option>
+                                <option value="1">1 Star</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold text-uppercase">Status</label>
+                            <select name="status" class="form-select" required>
+                                <option value="approved" selected>Approved</option>
+                                <option value="pending">Pending</option>
+                                <option value="rejected">Rejected</option>
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-bold text-uppercase">Review Title</label>
+                            <input type="text" name="review_title" class="form-control" maxlength="150" placeholder="Short headline..." required>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-bold text-uppercase">Review Message</label>
+                            <textarea name="review_body" class="form-control" rows="4" placeholder="Write the customer review..." required></textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-top">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-dark btn-sm px-4">
+                        <i class="bi bi-plus-lg me-1"></i> Add Review
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('.edit-review-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            document.getElementById('editReviewId').value = this.dataset.reviewId || '';
+            document.getElementById('editReviewerName').value = this.dataset.reviewerName || '';
+            document.getElementById('editReviewerLocation').value = this.dataset.reviewerLocation || '';
+            document.getElementById('editReviewProductId').value = this.dataset.productId || '';
+            document.getElementById('editReviewRating').value = this.dataset.rating || '5';
+            document.getElementById('editReviewStatus').value = this.dataset.status || 'approved';
+            document.getElementById('editReviewTitle').value = this.dataset.reviewTitle || '';
+            document.getElementById('editReviewBody').value = this.dataset.reviewBody || '';
+        });
+    });
+});
+</script>
 
 <?php require __DIR__ . '/../layouts/admin_footer.php'; ?>
