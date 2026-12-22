@@ -37,13 +37,6 @@ $activeCountry = MarketContext::getCountry();
                         </div>
                     </div>
                     <div class="hero-trust-item hero-trust-divider">
-                        <i class="bi bi-award text-warning fs-5"></i>
-                        <div>
-                            <strong class="trust-title">Lifetime Warranty</strong>
-                            <span class="trust-desc">Hardware & Stitching</span>
-                        </div>
-                    </div>
-                    <div class="hero-trust-item hero-trust-divider">
                         <span class="fs-5"><?= country_flag($activeCountry['code'], $activeCountry['name'], 22) ?></span>
                         <div>
                             <strong class="trust-title"><?= e($activeCountry['name']) ?><span class="d-none d-sm-inline"> Market</span></strong>
@@ -117,7 +110,63 @@ $activeCountry = MarketContext::getCountry();
     </div>
 </section>
 
-<!-- 3. VERIFIED CUSTOMER REVIEWS (Horizontal Slide Carousel with 5s Delay) -->
+<!-- 3. SHOWROOM & WORKSHOP SERVICES -->
+<section class="py-4 py-md-5 workshop-services-section" id="services">
+    <div class="container py-2 py-md-4">
+        <div class="text-center max-w-700 mx-auto mb-4 mb-md-5">
+            <span class="text-uppercase small" style="color: var(--color-gold-bright); letter-spacing: 0.22em; font-weight: 600;">Bespoke Care &amp; Craftsmanship</span>
+            <h2 class="font-serif mt-1 text-white" style="font-size: clamp(1.65rem, 4vw, 2.35rem);">Showroom &amp; Workshop Services</h2>
+            <p class="small mb-0" style="color: rgba(255, 255, 255, 0.72);">Dedicated manufacturing, corporate branding, restoration, and leather care from our showroom and workshop.</p>
+        </div>
+
+        <div class="row g-3 g-md-4">
+            <div class="col-12 col-sm-6 col-lg-3">
+                <div class="workshop-service-card h-100">
+                    <div class="d-flex align-items-center justify-content-between mb-3">
+                        <span class="workshop-service-icon"><i class="bi bi-scissors"></i></span>
+                        <span class="workshop-service-num">01</span>
+                    </div>
+                    <p class="workshop-service-text mb-0">Custom Leather Product Manufacturing</p>
+                </div>
+            </div>
+            <div class="col-12 col-sm-6 col-lg-3">
+                <div class="workshop-service-card h-100">
+                    <div class="d-flex align-items-center justify-content-between mb-3">
+                        <span class="workshop-service-icon"><i class="bi bi-briefcase"></i></span>
+                        <span class="workshop-service-num">02</span>
+                    </div>
+                    <p class="workshop-service-text mb-0">Customized corporate gifts, bulk manufacturing and company logo branding.</p>
+                </div>
+            </div>
+            <div class="col-12 col-sm-6 col-lg-3">
+                <div class="workshop-service-card h-100">
+                    <div class="d-flex align-items-center justify-content-between mb-3">
+                        <span class="workshop-service-icon"><i class="bi bi-tools"></i></span>
+                        <span class="workshop-service-num">03</span>
+                    </div>
+                    <p class="workshop-service-text mb-0">Professional leather repair, cleaning and restoration services for selected leather products.</p>
+                </div>
+            </div>
+            <div class="col-12 col-sm-6 col-lg-3">
+                <div class="workshop-service-card h-100">
+                    <div class="d-flex align-items-center justify-content-between mb-3">
+                        <span class="workshop-service-icon"><i class="bi bi-stars"></i></span>
+                        <span class="workshop-service-num">04</span>
+                    </div>
+                    <p class="workshop-service-text mb-0">Complimentary leather conditioning and polishing service to help maintain the look and finish of your leather products.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="text-center mt-4 mt-md-5">
+            <a href="<?= url('contact') ?>" class="btn btn-buller-outline-light">
+                Visit Our Showrooms <i class="bi bi-arrow-right ms-2"></i>
+            </a>
+        </div>
+    </div>
+</section>
+
+<!-- 4. VERIFIED CUSTOMER REVIEWS (Horizontal Slide Carousel with 5s Delay) -->
 <section class="py-4 py-md-5 patron-reviews-section" style="background-color: var(--color-cream); border-top: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border);">
     <div class="container py-2 py-md-4">
         <div class="text-center max-w-700 mx-auto mb-4 mb-md-5">
@@ -134,8 +183,11 @@ $activeCountry = MarketContext::getCountry();
                             <div class="col-lg-8 col-md-10 col-12">
                                 <div class="patron-review-card p-4 p-md-5 bg-white shadow-soft rounded-2 text-center position-relative mx-auto" style="border: 1px solid var(--color-border); max-width: 720px;">
                                     <div class="text-warning mb-2 mb-md-3">
-                                        <?php for ($i = 0; $i < $rev['rating']; $i++): ?>
+                                        <?php for ($i = 0; $i < (int)$rev['rating']; $i++): ?>
                                             <i class="bi bi-star-fill me-1"></i>
+                                        <?php endfor; ?>
+                                        <?php for ($i = (int)$rev['rating']; $i < 5; $i++): ?>
+                                            <i class="bi bi-star me-1"></i>
                                         <?php endfor; ?>
                                     </div>
                                     <h4 class="font-serif mb-2 mb-md-3 review-card-title" style="font-size: clamp(1.1rem, 2.5vw, 1.35rem); color: var(--color-espresso-deep); font-weight: 700;">

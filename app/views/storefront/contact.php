@@ -38,10 +38,10 @@ $regionalAteliers = [
         'shipping_partner' => 'Blue Dart Apex & Air Express (Pre-Insured)',
         'turnaround' => '24 – 48 Hours Across Major Metros',
         'services' => [
-            'Bespoke Jacket Tailoring & Hide Grading',
-            'Corporate Commissions & Gifting',
-            'Official GST Tax Invoice Processing',
-            'Complimentary Conditioning & Polishing Service'
+            'Custom Leather Product Manufacturing',
+            'Customized corporate gifts, bulk manufacturing and company logo branding.',
+            'Professional leather repair, cleaning and restoration services for selected leather products.',
+            'Complimentary leather conditioning and polishing service to help maintain the look and finish of your leather products.'
         ],
         'specialist' => 'Arjun Singhania',
         'specialist_title' => 'Head of Client Services',
@@ -66,10 +66,10 @@ $regionalAteliers = [
         'shipping_partner' => 'FedEx Air Priority & DHL Express',
         'turnaround' => 'Next-Day Delivery Across Continental US',
         'services' => [
-            'Private Penthouse Fitting Appointments',
-            'Executive Monogramming & Custom Hot Foil',
-            'Corporate VIP Holiday Gifting Programs',
-            'Lifetime Hardware & Stitch Warranty Desk'
+            'Custom Leather Product Manufacturing',
+            'Customized corporate gifts, bulk manufacturing and company logo branding.',
+            'Professional leather repair, cleaning and restoration services for selected leather products.',
+            'Complimentary leather conditioning and polishing service to help maintain the look and finish of your leather products.'
         ],
         'specialist' => 'Eleanor Vance',
         'specialist_title' => 'Senior Client Director (Americas)',
@@ -94,10 +94,10 @@ $regionalAteliers = [
         'shipping_partner' => 'Royal Mail Special Delivery & DPD Priority',
         'turnaround' => 'Same-Day Central London Chauffeur Dispatch',
         'services' => [
-            'Two-Needle Hand-Saddle Stitch Customization',
-            'Heritage Vault Archive Viewing',
-            'Bespoke English Bridle Belt Sizing',
-            'Lifetime Leather Re-waxing & Restoration'
+            'Custom Leather Product Manufacturing',
+            'Customized corporate gifts, bulk manufacturing and company logo branding.',
+            'Professional leather repair, cleaning and restoration services for selected leather products.',
+            'Complimentary leather conditioning and polishing service to help maintain the look and finish of your leather products.'
         ],
         'specialist' => 'Charles Sterling',
         'specialist_title' => 'Master Craftsman & Workshop Curator',
@@ -122,10 +122,10 @@ $regionalAteliers = [
         'shipping_partner' => 'DHL Express Gulf & VIP Chauffeur Courier',
         'turnaround' => 'Same-Day Delivery in Dubai & Abu Dhabi',
         'services' => [
-            'Private Penthouse & Yacht Presentation',
-            'Custom Solid Gold Hardware Commissions',
-            'Falconry & Heirloom Travel Trunk Advisory',
-            'Tax-Free International Export Documentation'
+            'Custom Leather Product Manufacturing',
+            'Customized corporate gifts, bulk manufacturing and company logo branding.',
+            'Professional leather repair, cleaning and restoration services for selected leather products.',
+            'Complimentary leather conditioning and polishing service to help maintain the look and finish of your leather products.'
         ],
         'specialist' => 'Tariq Al-Maktoum',
         'specialist_title' => 'GCC Regional Client Director',
@@ -180,10 +180,10 @@ foreach ($dbCountries as $dc) {
             'shipping_partner' => !empty($dc['shipping_partner']) ? $dc['shipping_partner'] : 'DHL Express Priority Courier',
             'turnaround' => '1 – 3 Business Days Express Delivery',
             'services' => [
-                'Dedicated Regional Client Concierge',
-                'Custom Leather Selection & Monogramming',
-                'Direct Regional Tax-Compliant Invoicing',
-                'Global Priority Courier Dispatch'
+                'Custom Leather Product Manufacturing',
+                'Customized corporate gifts, bulk manufacturing and company logo branding.',
+                'Professional leather repair, cleaning and restoration services for selected leather products.',
+                'Complimentary leather conditioning and polishing service to help maintain the look and finish of your leather products.'
             ],
             'specialist' => 'Regional Client Concierge',
             'specialist_title' => 'Client Advisory Desk (' . $dc['name'] . ')',
@@ -394,8 +394,9 @@ require __DIR__ . '/../layouts/header.php';
                         <span class="d-block small text-muted text-uppercase fw-bold mb-2" style="letter-spacing: 0.1em; font-size: 0.68rem;">Showroom & Workshop Services</span>
                         <ul class="list-unstyled mb-0" id="atelierServicesList">
                             <?php foreach ($currentAtelier['services'] as $srv): ?>
-                                <li class="small text-muted py-1 d-flex align-items-center gap-2">
-                                    <i class="bi bi-check2 text-gold fw-bold"></i> <?= e($srv) ?>
+                                <li class="small text-muted py-1 d-flex align-items-start gap-2">
+                                    <i class="bi bi-check2 text-gold fw-bold mt-1 flex-shrink-0"></i>
+                                    <span><?= e($srv) ?></span>
                                 </li>
                             <?php endforeach; ?>
                         </ul>
@@ -664,8 +665,13 @@ function switchContactCountry(code) {
     srvList.innerHTML = '';
     at.services.forEach(s => {
         const li = document.createElement('li');
-        li.className = 'small text-muted py-1 d-flex align-items-center gap-2';
-        li.innerHTML = '<i class="bi bi-check2 text-gold fw-bold"></i> ' + s;
+        li.className = 'small text-muted py-1 d-flex align-items-start gap-2';
+        const icon = document.createElement('i');
+        icon.className = 'bi bi-check2 text-gold fw-bold mt-1 flex-shrink-0';
+        const span = document.createElement('span');
+        span.textContent = s;
+        li.appendChild(icon);
+        li.appendChild(span);
         srvList.appendChild(li);
     });
 
