@@ -92,21 +92,13 @@ $activeCountry = MarketContext::getCountry();
                                 </li>
                                 <li>
                                     <a class="dropdown-item py-2 px-3 fw-semibold text-primary <?= ($activeFilter === 'new') ? 'active fw-bold' : '' ?>" href="<?= url('shop?filter=new') ?>">
-                                        <i class="bi bi-sparkles me-2 text-primary"></i> New Arrivals
+                                        <i class="bi bi-stars me-2 text-primary"></i> New Arrivals
                                     </a>
                                 </li>
                                 <li><hr class="dropdown-divider my-1"></li>
                                 <?php 
-                                $catIcons = [
-                                    'leather-jackets' => 'bi-tag',
-                                    'bags-briefcases' => 'bi-briefcase',
-                                    'wallets-accessories' => 'bi-wallet2',
-                                    'handcrafted-belts' => 'bi-slash-circle',
-                                    'footwear-boots' => 'bi-boot',
-                                    'travel-accessories' => 'bi-compass'
-                                ];
                                 foreach ($categories as $cat): 
-                                    $icon = $catIcons[$cat['slug']] ?? 'bi-box-seam';
+                                    $icon = category_icon($cat['slug'] ?? '', $cat['name'] ?? '');
                                     $isActiveCat = (($_GET['category'] ?? '') === $cat['slug']);
                                 ?>
                                     <li>
@@ -117,7 +109,7 @@ $activeCountry = MarketContext::getCountry();
                                     </li>
                                 <?php endforeach; ?>
                                 <li><hr class="dropdown-divider my-1"></li>
-                                <li><a class="dropdown-item py-2 px-3 text-danger fw-semibold <?= ($activeFilter === 'sale') ? 'active' : '' ?>" href="<?= url('shop?filter=sale') ?>"><i class="bi bi-stars me-2 text-warning"></i> Sale</a></li>
+                                <li><a class="dropdown-item py-2 px-3 text-danger fw-semibold <?= ($activeFilter === 'sale') ? 'active' : '' ?>" href="<?= url('shop?filter=sale') ?>"><i class="bi bi-tags me-2 text-danger"></i> Sale</a></li>
                             </ul>
                         </div>
                         <a href="<?= url('shop') ?>" class="btn btn-buller-primary py-2 px-3 text-nowrap d-inline-flex align-items-center justify-content-center gap-1" style="min-height: 44px;">
@@ -131,10 +123,10 @@ $activeCountry = MarketContext::getCountry();
                             <i class="bi bi-grid-fill me-1 text-warning"></i> All
                         </a>
                         <a href="<?= url('shop?filter=new') ?>" class="category-text-pill <?= ($activeFilter === 'new') ? 'active' : '' ?>" style="<?= ($activeFilter !== 'new') ? 'border-color: #93c5fd; color: #1d4ed8;' : '' ?>">
-                            <i class="bi bi-sparkles me-1"></i> New Arrivals
+                            <i class="bi bi-stars me-1"></i> New Arrivals
                         </a>
                         <?php foreach ($categories as $cat): 
-                            $icon = $catIcons[$cat['slug']] ?? 'bi-box-seam';
+                            $icon = category_icon($cat['slug'] ?? '', $cat['name'] ?? '');
                             $isActive = (($_GET['category'] ?? '') === $cat['slug']);
                         ?>
                             <a href="<?= url('shop?category=' . urlencode($cat['slug'])) ?>" class="category-text-pill <?= $isActive ? 'active' : '' ?>">
@@ -142,7 +134,7 @@ $activeCountry = MarketContext::getCountry();
                             </a>
                         <?php endforeach; ?>
                         <a href="<?= url('shop?filter=sale') ?>" class="category-text-pill text-danger border-danger <?= ($activeFilter === 'sale') ? 'active' : '' ?>">
-                            <i class="bi bi-stars me-1 text-danger"></i> Sale
+                            <i class="bi bi-tags me-1 text-danger"></i> Sale
                         </a>
                     </div>
                 </div>

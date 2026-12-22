@@ -185,27 +185,19 @@ $currentUser = Auth::user();
                             Collections <i class="bi bi-chevron-down ms-1" style="font-size: 0.62rem; opacity: 0.7;"></i>
                         </a>
                         <?php
-                        $navCatIcons = [
-                            'leather-jackets' => 'bi-tag',
-                            'bags-briefcases' => 'bi-briefcase',
-                            'wallets-accessories' => 'bi-wallet2',
-                            'handcrafted-belts' => 'bi-slash-circle',
-                            'footwear-boots' => 'bi-boot',
-                            'travel-accessories' => 'bi-compass'
-                        ];
                         $headerCategories = $categories ?? [];
                         ?>
                         <ul class="dropdown-menu dropdown-menu-buller shadow-lg border-0 py-2" aria-labelledby="collectionsDropdown" style="max-height: 75vh; overflow-y: auto;">
                             <li><a class="dropdown-item py-2 px-3 fw-semibold" href="<?= url('shop') ?>"><i class="bi bi-grid me-2 text-warning"></i> View All Products</a></li>
-                            <li><a class="dropdown-item py-2 px-3 fw-semibold text-primary" href="<?= url('shop?filter=new') ?>"><i class="bi bi-sparkles me-2 text-primary"></i> New Arrivals</a></li>
+                            <li><a class="dropdown-item py-2 px-3 fw-semibold text-primary" href="<?= url('shop?filter=new') ?>"><i class="bi bi-stars me-2 text-primary"></i> New Arrivals</a></li>
                             <li><hr class="dropdown-divider my-1"></li>
                             <?php foreach ($headerCategories as $hCat):
-                                $hIcon = $navCatIcons[$hCat['slug']] ?? 'bi-box-seam';
+                                $hIcon = category_icon($hCat['slug'] ?? '', $hCat['name'] ?? '');
                             ?>
                                 <li><a class="dropdown-item py-2 px-3" href="<?= url('shop?category=' . urlencode($hCat['slug'])) ?>"><i class="bi <?= $hIcon ?> me-2 text-gold"></i> <?= e($hCat['name']) ?></a></li>
                             <?php endforeach; ?>
                             <li><hr class="dropdown-divider my-1"></li>
-                            <li><a class="dropdown-item py-2 px-3 text-danger fw-semibold" href="<?= url('shop?filter=sale') ?>"><i class="bi bi-stars me-2 text-warning"></i> Special Archive Sale</a></li>
+                            <li><a class="dropdown-item py-2 px-3 text-danger fw-semibold" href="<?= url('shop?filter=sale') ?>"><i class="bi bi-tags me-2 text-danger"></i> Special Archive Sale</a></li>
                         </ul>
                     </li>
                     <li class="nav-item">
@@ -274,13 +266,13 @@ $currentUser = Auth::user();
                         <div class="collapse ps-3 pe-1 py-1" id="drawerCollectionsCollapse">
                             <ul class="nav flex-column border-start ps-2" style="border-color: rgba(197, 168, 128, 0.4) !important;">
                                 <li class="nav-item"><a class="nav-link py-2 px-2 small fw-bold text-dark" href="<?= url('shop') ?>"><i class="bi bi-arrow-right-short text-warning"></i> View All Products</a></li>
-                                <li class="nav-item"><a class="nav-link py-1 px-2 small fw-semibold text-primary" href="<?= url('shop?filter=new') ?>"><i class="bi bi-sparkles me-1 text-primary"></i> New Arrivals</a></li>
+                                <li class="nav-item"><a class="nav-link py-1 px-2 small fw-semibold text-primary" href="<?= url('shop?filter=new') ?>"><i class="bi bi-stars me-1 text-primary"></i> New Arrivals</a></li>
                                 <?php foreach ($headerCategories as $hCat):
-                                    $hIcon = $navCatIcons[$hCat['slug']] ?? 'bi-box-seam';
+                                    $hIcon = category_icon($hCat['slug'] ?? '', $hCat['name'] ?? '');
                                 ?>
                                     <li class="nav-item"><a class="nav-link py-1 px-2 small text-muted" href="<?= url('shop?category=' . urlencode($hCat['slug'])) ?>"><i class="bi <?= $hIcon ?> me-1 text-gold"></i> <?= e($hCat['name']) ?></a></li>
                                 <?php endforeach; ?>
-                                <li class="nav-item"><a class="nav-link py-1 px-2 small text-danger fw-semibold" href="<?= url('shop?filter=sale') ?>"><i class="bi bi-stars me-1 text-warning"></i> Special Archive Sale</a></li>
+                                <li class="nav-item"><a class="nav-link py-1 px-2 small text-danger fw-semibold" href="<?= url('shop?filter=sale') ?>"><i class="bi bi-tags me-1 text-danger"></i> Special Archive Sale</a></li>
                             </ul>
                         </div>
                     </li>

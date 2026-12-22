@@ -343,3 +343,63 @@ if (!function_exists('get_social_links')) {
         return $links;
     }
 }
+
+if (!function_exists('category_icon')) {
+    /**
+     * Resolve a matching Bootstrap Icons v1.11.3 class for a product category.
+     */
+    function category_icon(string $slug, string $name = ''): string {
+        $exactMap = [
+            'leather-trolley-bags' => 'bi-suitcase-lg',
+            'pouches'              => 'bi-bag',
+            'leather-accesories'   => 'bi-gem',
+            'leather-accessories'  => 'bi-gem',
+            'leather-handbags'     => 'bi-handbag',
+            'bagpack'              => 'bi-backpack2',
+            'backpack'             => 'bi-backpack2',
+            'backpacks'            => 'bi-backpack2',
+            'duffel-bags'          => 'bi-duffle',
+            'clutches'             => 'bi-bag-heart',
+            'leather-jackets'      => 'bi-tag',
+            'bags-briefcases'      => 'bi-briefcase',
+            'wallets-accessories'  => 'bi-wallet2',
+            'handcrafted-belts'    => 'bi-link-45deg',
+            'travel-accessories'   => 'bi-compass',
+            'footwear-boots'       => 'bi-award',
+        ];
+
+        $normSlug = strtolower(trim($slug));
+        if (isset($exactMap[$normSlug])) {
+            return $exactMap[$normSlug];
+        }
+
+        // Smart keyword matching for any newly added categories
+        $haystack = strtolower($normSlug . ' ' . $name);
+        $rules = [
+            ['keywords' => ['trolley', 'suitcase', 'luggage', 'carry-on'], 'icon' => 'bi-suitcase-lg'],
+            ['keywords' => ['duffel', 'duffle', 'weekender'],              'icon' => 'bi-duffle'],
+            ['keywords' => ['backpack', 'bagpack', 'rucksack'],            'icon' => 'bi-backpack2'],
+            ['keywords' => ['handbag', 'tote', 'satchel', 'shoulder bag'], 'icon' => 'bi-handbag'],
+            ['keywords' => ['clutch', 'purse'],                            'icon' => 'bi-bag-heart'],
+            ['keywords' => ['pouch', 'kit', 'organizer'],                  'icon' => 'bi-bag'],
+            ['keywords' => ['briefcase', 'laptop', 'sling', 'messenger'],  'icon' => 'bi-briefcase'],
+            ['keywords' => ['wallet', 'card', 'folio'],                    'icon' => 'bi-wallet2'],
+            ['keywords' => ['jacket', 'coat', 'bomber', 'biker', 'vest'],  'icon' => 'bi-tag'],
+            ['keywords' => ['belt', 'strap'],                              'icon' => 'bi-link-45deg'],
+            ['keywords' => ['watch'],                                      'icon' => 'bi-watch'],
+            ['keywords' => ['travel', 'desk', 'passport'],                 'icon' => 'bi-compass'],
+            ['keywords' => ['accessor', 'accesor', 'gift', 'key'],         'icon' => 'bi-gem'],
+            ['keywords' => ['boot', 'shoe', 'footwear', 'loafer'],         'icon' => 'bi-award'],
+        ];
+
+        foreach ($rules as $rule) {
+            foreach ($rule['keywords'] as $kw) {
+                if (str_contains($haystack, $kw)) {
+                    return $rule['icon'];
+                }
+            }
+        }
+
+        return 'bi-bag-check';
+    }
+}
