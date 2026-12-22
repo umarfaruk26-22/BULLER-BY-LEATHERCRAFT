@@ -170,7 +170,7 @@ $activeCountry = MarketContext::getCountry();
                                 </li>
                                 <li class="mb-2">
                                     <a href="<?= url('shop?filter=new') ?>" class="d-flex justify-content-between align-items-center <?= ($activeFilter === 'new') ? 'fw-bold text-primary' : 'text-primary' ?>" style="font-size: 0.9rem;">
-                                        <span><i class="bi bi-sparkles me-1"></i> New Arrivals</span>
+                                        <span><i class="bi bi-stars me-1"></i> New Arrivals</span>
                                     </a>
                                 </li>
                                 <?php foreach ($categories as $cat): ?>
@@ -199,7 +199,7 @@ $activeCountry = MarketContext::getCountry();
                                 </li>
                                 <li class="mb-2">
                                     <a href="<?= url('shop?filter=new') ?>" class="d-flex align-items-center gap-2 <?= (($_GET['filter'] ?? '') === 'new') ? 'fw-bold text-dark' : 'text-muted' ?>" style="font-size: 0.9rem;">
-                                        <i class="bi bi-sparkles text-primary"></i> New Arrivals
+                                        <i class="bi bi-stars text-primary"></i> New Arrivals
                                     </a>
                                 </li>
                             </ul>
