@@ -2,6 +2,16 @@
     RewriteEngine On
     RewriteBase /
 
+    # Preserve Authorization header for FastCGI/Hostinger PHP & block private API files
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule ^ - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+    RewriteRule ^api/v1/_.*\.php$ - [F,L,NC]
+
+    # Clean extensionless API v1 routing (never 301-redirect API requests)
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^api/v1/([a-zA-Z0-9_-]+)/?$ api/v1/$1.php [L,QSA]
+
     # Block direct HTTP access to sensitive internal directories & hidden files
     RewriteRule ^(\.git|\.env|app|database|fastapi_service|vendor|scratch)(/|$) - [F,L,NC]
 

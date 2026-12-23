@@ -418,3 +418,46 @@ CREATE TABLE IF NOT EXISTS `coupon_usages` (
     CONSTRAINT `fk_cu_order` FOREIGN KEY (`order_id`) REFERENCES `orders`(`id`) ON DELETE SET NULL,
     INDEX `idx_cu_user` (`coupon_id`, `user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
+-- 20. API KEYS (Universal Read-Only Catalog API Access)
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `api_keys` (
+    `id` INT AUTO_INCREMENT PRIMARY KEY,
+    `name` VARCHAR(120) NOT NULL,
+    `key_prefix` VARCHAR(24) NOT NULL,
+    `key_hash` CHAR(64) NOT NULL UNIQUE,
+    `scopes` JSON NOT NULL,
+    `allowed_countries` VARCHAR(255) DEFAULT NULL,
+    `allowed_ips` VARCHAR(500) DEFAULT NULL,
+    `status` ENUM('active', 'revoked') NOT NULL DEFAULT 'active',
+    `expires_at` DATETIME DEFAULT NULL,
+    `last_used_at` DATETIME DEFAULT NULL,
+    `last_used_ip` VARCHAR(45) DEFAULT NULL,
+    `total_requests` INT UNSIGNED NOT NULL DEFAULT 0,
+    `created_by` INT DEFAULT NULL,
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX `idx_api_keys_status` (`status`),
+    INDEX `idx_api_keys_prefix` (`key_prefix`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
+-- 21. API LOGS (Access Audit & Rate Limiting)
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `api_logs` (
+    `id` BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    `api_key_id` INT DEFAULT NULL,
+    `endpoint` VARCHAR(100) NOT NULL,
+    `method` VARCHAR(10) NOT NULL DEFAULT 'GET',
+    `filters_json` TEXT DEFAULT NULL,
+    `records_count` INT UNSIGNED NOT NULL DEFAULT 0,
+    `http_status` SMALLINT UNSIGNED NOT NULL DEFAULT 200,
+    `ip_address` VARCHAR(45) DEFAULT NULL,
+    `user_agent` VARCHAR(255) DEFAULT NULL,
+    `duration_ms` INT UNSIGNED NOT NULL DEFAULT 0,
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX `idx_api_logs_key_time` (`api_key_id`, `created_at`),
+    INDEX `idx_api_logs_created` (`created_at`),
+    CONSTRAINT `fk_bl_api_logs_key` FOREIGN KEY (`api_key_id`) REFERENCES `api_keys`(`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -59,8 +59,8 @@ $currentRoute = $_GET['route'] ?? '';
             <a href="<?= url('superadmin/settings') ?>" class="admin-nav-link <?= (str_starts_with($currentRoute, 'superadmin/settings')) ? 'active' : '' ?>">
                 <i class="bi bi-sliders"></i> Global System Settings
             </a>
-            <a href="<?= url('superadmin/glaimagain-sync') ?>" class="admin-nav-link <?= (str_starts_with($currentRoute, 'superadmin/glaimagain-sync')) ? 'active' : '' ?>">
-                <i class="bi bi-cloud-arrow-down-fill text-warning"></i> External Catalog Sync
+            <a href="<?= url('superadmin/api-keys') ?>" class="admin-nav-link <?= (str_starts_with($currentRoute, 'superadmin/api-keys')) ? 'active' : '' ?>">
+                <i class="bi bi-key-fill text-warning"></i> API Keys &amp; Export API
             </a>
             <a href="<?= url('superadmin/audit-logs') ?>" class="admin-nav-link <?= ($currentRoute === 'superadmin/audit-logs') ? 'active' : '' ?>">
                 <i class="bi bi-shield-shaded"></i> Security Audit Logs
