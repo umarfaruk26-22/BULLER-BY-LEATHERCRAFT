@@ -13,6 +13,7 @@ use App\Core\MarketContext;
 use App\Core\Cart;
 use App\Core\Wishlist;
 use App\Core\AuditLogger;
+use App\Core\GlaimAgainClient;
 
 // Initialize market context
 $activeCountry = MarketContext::init();
@@ -1198,6 +1199,230 @@ switch ($route) {
         }
         $logs = $stmt->fetchAll();
         require __DIR__ . '/app/views/superadmin/audit_logs.php';
+        break;
+
+    // ---------------------------------------------------------------------
+    // 6b. SUPER ADMIN: GLAIMAGAIN EXTERNAL CATALOG SYNC & EXPORT
+    // ---------------------------------------------------------------------
+    case 'superadmin/glaimagain-sync':
+        Auth::requireSuperAdmin();
+        $syncStatus = GlaimAgainClient::getMaskedStatus($db);
+        $autoConnect = $syncStatus['has_saved'];
+        require __DIR__ . '/app/views/superadmin/glaimagain_sync.php';
+        break;
+
+    case 'superadmin/glaimagain-sync/connect':
+        if (!Auth::hasSuperAdminSlot()) {
+            json_response(['success' => false, 'message' => 'Super Admin authorization required.'], 403);
+        }
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            json_response(['success' => false, 'message' => 'Method not allowed.'], 405);
+        }
+        $input = json_decode(file_get_contents('php://input'), true) ?? $_POST;
+        $csrf = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($input['csrf_token'] ?? '');
+        if (!Auth::verifyCsrfToken($csrf)) {
+            AuditLogger::log(Auth::id(), 'csrf_violation', 'glaimagain_sync');
+            json_response(['success' => false, 'message' => 'Invalid security token. Please refresh the page.'], 403);
+        }
+
+        $saved = GlaimAgainClient::getActiveCredentials($db);
+        $rawUrl = trim((string)($input['base_url'] ?? ($saved['base_url'] ?? '')));
+        $rawKey = trim((string)($input['api_key'] ?? ''));
+        $useSaved = ($rawKey === '' && !empty($saved['api_key']) && !empty($input['use_saved']));
+        if ($useSaved) {
+            $rawKey = $saved['api_key'];
+            if ($rawUrl === '') {
+                $rawUrl = $saved['base_url'];
+            }
+        }
+        $persistEncrypted = !empty($input['save_encrypted']);
+
+        $urlCheck = GlaimAgainClient::normalizeBaseUrl($rawUrl);
+        if (!$urlCheck['ok']) {
+            json_response(['success' => false, 'message' => $urlCheck['error']], 400);
+        }
+        $baseUrl = $urlCheck['url'];
+
+        if ($rawKey === '') {
+            json_response(['success' => false, 'message' => 'Please paste your GLAIMAGAIN API key.'], 400);
+        }
+
+        $ping = GlaimAgainClient::ping($baseUrl, $rawKey);
+        if (!$ping['ok']) {
+            AuditLogger::log(Auth::id(), 'glaimagain_connect_failed', 'external_sync', null, ['url' => $baseUrl, 'status' => $ping['status']]);
+            json_response(['success' => false, 'message' => $ping['error'] ?? 'Connection failed.'], $ping['status'] >= 400 ? $ping['status'] : 502);
+        }
+
+        $meta = GlaimAgainClient::meta($baseUrl, $rawKey);
+        $cats = GlaimAgainClient::categories($baseUrl, $rawKey);
+
+        // Save credentials (encrypted in DB if checked, else session-only)
+        $shouldPersist = $useSaved ? (bool)($saved['persisted'] ?? $persistEncrypted) : $persistEncrypted;
+        GlaimAgainClient::saveCredentials($db, $baseUrl, $rawKey, $shouldPersist);
+
+        AuditLogger::log(Auth::id(), 'glaimagain_connected', 'external_sync', null, [
+            'base_url'  => $baseUrl,
+            'persisted' => $shouldPersist,
+            'scopes'    => $ping['data']['scopes'] ?? [],
+        ]);
+
+        json_response([
+            'success'    => true,
+            'base_url'   => $baseUrl,
+            'key_prefix' => substr($rawKey, 0, 15),
+            'persisted'  => $shouldPersist,
+            'ping'       => $ping['data'],
+            'meta'       => $meta['ok'] ? $meta['data'] : null,
+            'meta_error' => $meta['ok'] ? null : ($meta['error'] ?? null),
+            'categories' => $cats['ok'] ? ($cats['data']['categories'] ?? []) : [],
+            'cats_error' => $cats['ok'] ? null : ($cats['error'] ?? null),
+        ]);
+        break;
+
+    case 'superadmin/glaimagain-sync/disconnect':
+        if (!Auth::hasSuperAdminSlot()) {
+            json_response(['success' => false, 'message' => 'Super Admin authorization required.'], 403);
+        }
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            json_response(['success' => false, 'message' => 'Method not allowed.'], 405);
+        }
+        $input = json_decode(file_get_contents('php://input'), true) ?? $_POST;
+        $csrf = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($input['csrf_token'] ?? '');
+        if (!Auth::verifyCsrfToken($csrf)) {
+            json_response(['success' => false, 'message' => 'Invalid security token. Please refresh the page.'], 403);
+        }
+        GlaimAgainClient::clearCredentials($db);
+        AuditLogger::log(Auth::id(), 'glaimagain_disconnected', 'external_sync');
+        json_response(['success' => true, 'message' => 'Disconnected and saved API key removed.']);
+        break;
+
+    case 'superadmin/glaimagain-sync/preview':
+        if (!Auth::hasSuperAdminSlot()) {
+            json_response(['success' => false, 'message' => 'Super Admin authorization required.'], 403);
+        }
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            json_response(['success' => false, 'message' => 'Method not allowed.'], 405);
+        }
+        $input = json_decode(file_get_contents('php://input'), true) ?? $_POST;
+        $csrf = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($input['csrf_token'] ?? '');
+        if (!Auth::verifyCsrfToken($csrf)) {
+            json_response(['success' => false, 'message' => 'Invalid security token. Please refresh the page.'], 403);
+        }
+
+        $creds = GlaimAgainClient::getActiveCredentials($db);
+        if (!$creds) {
+            json_response(['success' => false, 'message' => 'Not connected. Please enter your GLAIMAGAIN API key first.'], 401);
+        }
+
+        $filters = GlaimAgainClient::buildApiFiltersFromInput($input);
+        unset($filters['ids']); // Preview shows all matching filter rows
+        $filters['page'] = max(1, (int)($input['page'] ?? 1));
+        $filters['per_page'] = min(100, max(10, (int)($input['per_page'] ?? 20)));
+        $filters['include_images'] = '1';
+        $filters['include_variants'] = '1';
+        $filters['include_reviews'] = '0';
+
+        $res = GlaimAgainClient::products($creds['base_url'], $creds['api_key'], $filters);
+        if (!$res['ok']) {
+            json_response(['success' => false, 'message' => $res['error'] ?? 'Failed to fetch products.'], $res['status'] >= 400 ? $res['status'] : 502);
+        }
+
+        json_response([
+            'success'  => true,
+            'meta'     => $res['data']['meta'] ?? [],
+            'products' => $res['data']['products'] ?? [],
+        ]);
+        break;
+
+    case 'superadmin/glaimagain-sync/download':
+        Auth::requireSuperAdmin();
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            flash('admin_error', 'Invalid export request method.');
+            redirect('superadmin/glaimagain-sync');
+        }
+        if (!Auth::verifyCsrfToken($_POST['csrf_token'] ?? '')) {
+            AuditLogger::log(Auth::id(), 'csrf_violation', 'glaimagain_download');
+            die('CSRF Security Validation Failed.');
+        }
+
+        $creds = GlaimAgainClient::getActiveCredentials($db);
+        if (!$creds) {
+            flash('admin_error', 'Please connect to GLAIMAGAIN with your API key before downloading.');
+            redirect('superadmin/glaimagain-sync');
+        }
+
+        @set_time_limit(180);
+
+        $format = in_array(($_POST['format'] ?? 'zip'), ['zip', 'csv', 'json'], true) ? $_POST['format'] : 'zip';
+        $allowedFields = [
+            'id', 'sku', 'name', 'slug', 'category_id', 'category_name', 'category_slug',
+            'status', 'created_at', 'updated_at', 'short_description', 'detailed_description',
+            'original_price', 'selling_price', 'discount_percent', 'stock',
+            'sizes', 'colors', 'variants', 'is_featured', 'is_new_arrival', 'is_best_seller',
+            'views_count', 'images', 'reviews',
+        ];
+        $postedFields = isset($_POST['fields']) && is_array($_POST['fields']) ? $_POST['fields'] : [];
+        $selectedFields = array_values(array_intersect($postedFields, $allowedFields));
+        if (empty($selectedFields)) {
+            flash('admin_error', 'Please select at least one product field to export.');
+            redirect('superadmin/glaimagain-sync');
+        }
+
+        $filters = GlaimAgainClient::buildApiFiltersFromInput($_POST);
+        $selectionMode = ($_POST['selection_mode'] ?? 'all') === 'selected' ? 'selected' : 'all';
+        if ($selectionMode === 'selected' && empty($filters['ids'])) {
+            flash('admin_error', 'Please check at least one product or switch to "All Matching Products".');
+            redirect('superadmin/glaimagain-sync');
+        }
+
+        $stripHtml = !empty($_POST['strip_html']);
+        $downloadImages = !empty($_POST['download_images']);
+
+        $queryParams = array_merge($filters, [
+            'fields'           => implode(',', $selectedFields),
+            'include_images'   => in_array('images', $selectedFields, true) ? '1' : '0',
+            'include_variants' => in_array('variants', $selectedFields, true) ? '1' : '0',
+            'include_reviews'  => in_array('reviews', $selectedFields, true) ? '1' : '0',
+            'strip_html'       => $stripHtml ? '1' : '0',
+        ]);
+
+        $fetch = GlaimAgainClient::fetchAllProducts($creds['base_url'], $creds['api_key'], $queryParams);
+        if (!$fetch['ok']) {
+            flash('admin_error', 'Export failed: ' . ($fetch['error'] ?? 'Unknown error'));
+            redirect('superadmin/glaimagain-sync');
+        }
+
+        if (empty($fetch['products'])) {
+            flash('admin_error', 'No products matched your selected filters.');
+            redirect('superadmin/glaimagain-sync');
+        }
+
+        AuditLogger::log(Auth::id(), 'glaimagain_export_downloaded', 'external_sync', null, [
+            'format'         => $format,
+            'product_count'  => count($fetch['products']),
+            'fields_count'   => count($selectedFields),
+            'download_images'=> $downloadImages,
+            'selection_mode' => $selectionMode,
+        ]);
+
+        $result = GlaimAgainClient::streamExport(
+            $format,
+            $creds['base_url'],
+            $creds['api_key'],
+            $fetch['products'],
+            $selectedFields,
+            [
+                'download_images' => $downloadImages,
+                'strip_html'      => $stripHtml,
+                'timezone'        => $fetch['meta']['timezone'] ?? 'Asia/Kolkata',
+                'filters'         => $filters,
+            ]
+        );
+
+        if (!$result['ok']) {
+            flash('admin_error', $result['error'] ?? 'Unable to generate download file.');
+            redirect('superadmin/glaimagain-sync');
+        }
         break;
 
 
